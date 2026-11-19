@@ -2,7 +2,6 @@ package com.android.bingo.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,25 +19,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -57,86 +48,13 @@ import com.android.bingo.ui.theme.BingoMuted
 fun HomeScreen(
     state: GameUiState,
     onPlayerNameChange: (String) -> Unit = {},
-    onBotCountChange: (Int) -> Unit,
+    onBotCountChange: (Int) -> Unit = {},
     onGoToCreateRoom: () -> Unit,
     onGoToJoinRoom: () -> Unit,
     onGoToSettings: () -> Unit,
-    onPlayLocal: () -> Unit,
+    onPlayLocal: () -> Unit = {},
     onPlayNearby: () -> Unit = {}
 ) {
-    var showBotDialog by remember { mutableStateOf(false) }
-
-    if (showBotDialog) {
-        AlertDialog(
-            onDismissRequest = { showBotDialog = false },
-            title = {
-                Text(
-                    text = "Play vs Bingo Bots",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    color = Color.White
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(
-                        text = "Select how many bot opponents to play against:",
-                        fontSize = 13.sp,
-                        color = BingoMuted
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(1, 2, 3, 4).forEach { count ->
-                            val isSelected = state.botCount == count
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surface)
-                                    .border(1.dp, if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                                    .clickable { onBotCountChange(count) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "$count ${if (count == 1) "Bot" else "Bots"}",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 12.sp,
-                                    color = if (isSelected) Color.White else Color(0xFFA4A8B4)
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                BingoPrimaryButton(
-                    text = "START MATCH",
-                    onClick = {
-                        showBotDialog = false
-                        onPlayLocal()
-                    }
-                )
-            },
-            dismissButton = {
-                Text(
-                    text = "Cancel",
-                    color = BingoMuted,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .clickable { showBotDialog = false }
-                        .padding(12.dp)
-                )
-            },
-            containerColor = MaterialTheme.colorScheme.background,
-            shape = RoundedCornerShape(20.dp)
-        )
-    }
-
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -221,7 +139,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "PLAY WITH FRIENDS",
+                        text = "MULTIPLAYER & LOCAL PLAY",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -236,7 +154,7 @@ fun HomeScreen(
                             append("play?")
                         }
                     },
-                    fontSize = 32.sp,
+                    fontSize = 34.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-1.2).sp,
                     color = Color.White
@@ -252,88 +170,25 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Actions Block
+            // Main Actions Block: CREATE ROOM | JOIN ROOM
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Side-by-side CREATE ROOM | JOIN ROOM
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    BingoPrimaryButton(
-                        text = "CREATE ROOM",
-                        onClick = onGoToCreateRoom,
-                        icon = Icons.Default.Star,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    BingoPrimaryButton(
-                        text = "JOIN ROOM",
-                        onClick = onGoToJoinRoom,
-                        variant = BingoButtonVariant.SECONDARY,
-                        icon = Icons.AutoMirrored.Filled.ArrowForward,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // PLAY NEARBY (NO INTERNET)
                 BingoPrimaryButton(
-                    text = "PLAY NEARBY (NO INTERNET)",
-                    onClick = onPlayNearby,
-                    variant = BingoButtonVariant.SECONDARY,
-                    icon = Icons.Default.Person
+                    text = "CREATE ROOM",
+                    onClick = onGoToCreateRoom,
+                    icon = Icons.Default.Star
                 )
 
-                // VS BOTS Card
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(57.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f), MaterialTheme.colorScheme.surface)
-                            )
-                        )
-                        .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
-                        .clickable { showBotDialog = true }
-                        .padding(horizontal = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
-                    }
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "VS BOTS", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, color = Color.White)
-                        Text(text = "Quick match against Bingo Bot", fontSize = 10.sp, color = Color(0xFF898D9B))
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(text = "BOT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.secondary)
-                    }
-
-                    Spacer(modifier = Modifier.width(6.dp))
-
-                    Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.6f))
-                }
+                BingoPrimaryButton(
+                    text = "JOIN ROOM",
+                    onClick = onGoToJoinRoom,
+                    variant = BingoButtonVariant.SECONDARY,
+                    icon = Icons.AutoMirrored.Filled.ArrowForward
+                )
             }
         }
     }

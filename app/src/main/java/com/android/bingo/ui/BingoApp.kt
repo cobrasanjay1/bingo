@@ -47,12 +47,7 @@ fun BingoApp(
                     onBotCountChange = viewModel::updateBotCount,
                     onGoToCreateRoom = viewModel::goToCreateRoom,
                     onGoToJoinRoom = viewModel::goToJoinRoom,
-                    onGoToSettings = viewModel::goToSettings,
-                    onPlayLocal = {
-                        viewModel.selectGameMode(GameMode.LOCAL_BOTS)
-                        viewModel.goToCardSetup()
-                    },
-                    onPlayNearby = viewModel::goToNearby
+                    onGoToSettings = viewModel::goToSettings
                 )
             }
             GameScreenState.CREATE_ROOM -> {
@@ -63,7 +58,12 @@ fun BingoApp(
                     onToggleDiagonals = viewModel::toggleDiagonals,
                     onToggleSimultaneousWinners = viewModel::toggleSimultaneousWinners,
                     onTurnDurationChange = viewModel::updateTurnDuration,
-                    onCreateRoom = viewModel::createOnlineRoom
+                    onPlayVsBots = {
+                        viewModel.selectGameMode(GameMode.LOCAL_BOTS)
+                        viewModel.goToCardSetup()
+                    },
+                    onCreateOnlineRoom = viewModel::createOnlineRoom,
+                    onHostNearbyRoom = viewModel::hostNearbyRoom
                 )
             }
             GameScreenState.JOIN_ROOM -> {
@@ -72,7 +72,9 @@ fun BingoApp(
                     onBack = viewModel::backToHome,
                     onJoinCodeChange = viewModel::updateJoinCodeInput,
                     onPlayerNameChange = viewModel::updatePlayerName,
-                    onJoinRoom = viewModel::joinOnlineRoom
+                    onJoinRoom = viewModel::joinOnlineRoom,
+                    onSearchNearby = viewModel::searchNearbyGames,
+                    onJoinNearbyHost = viewModel::joinNearbyHost
                 )
             }
             GameScreenState.LOBBY -> {

@@ -18,9 +18,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -35,15 +38,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.bingo.ui.GameUiState
 import com.android.bingo.ui.components.AppHeader
+import com.android.bingo.ui.components.BingoButtonVariant
 import com.android.bingo.ui.components.BingoPrimaryButton
 import com.android.bingo.ui.components.BingoToggle
 import com.android.bingo.ui.components.PlayerAvatar
-import com.android.bingo.ui.theme.BingoBackground
-import com.android.bingo.ui.theme.BingoBorder
-import com.android.bingo.ui.theme.BingoElevated
-import com.android.bingo.ui.theme.BingoLime
 import com.android.bingo.ui.theme.BingoMuted
-import com.android.bingo.ui.theme.BingoSurface
 
 @Composable
 fun CreateRoomScreen(
@@ -53,11 +52,13 @@ fun CreateRoomScreen(
     onToggleDiagonals: (Boolean) -> Unit,
     onToggleSimultaneousWinners: (Boolean) -> Unit,
     onTurnDurationChange: (Int) -> Unit,
-    onCreateRoom: () -> Unit
+    onPlayVsBots: () -> Unit,
+    onCreateOnlineRoom: () -> Unit,
+    onHostNearbyRoom: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = BingoBackground
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             AppHeader(title = "Create Room", onBack = onBack)
@@ -78,18 +79,18 @@ fun CreateRoomScreen(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(15.dp))
-                            .background(BingoLime.copy(alpha = 0.1f))
-                            .border(1.dp, BingoLime.copy(alpha = 0.18f), RoundedCornerShape(15.dp)),
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), RoundedCornerShape(15.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(imageVector = Icons.Default.Star, contentDescription = null, tint = BingoLime)
+                        Icon(imageVector = Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     }
 
                     Spacer(modifier = Modifier.width(13.dp))
 
                     Column {
                         Text(text = "Set the rules", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text(text = "Make it yours, then invite your crew.", fontSize = 13.sp, color = BingoMuted)
+                        Text(text = "Make it yours, then choose how to play.", fontSize = 13.sp, color = BingoMuted)
                     }
                 }
 
@@ -98,8 +99,8 @@ fun CreateRoomScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(19.dp))
-                        .background(BingoSurface)
-                        .border(1.dp, BingoBorder, RoundedCornerShape(19.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(19.dp))
                         .padding(16.dp)
                 ) {
                     Row(
@@ -120,8 +121,8 @@ fun CreateRoomScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(19.dp))
-                        .background(BingoSurface)
-                        .border(1.dp, BingoBorder, RoundedCornerShape(19.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(19.dp))
                         .padding(16.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -145,8 +146,8 @@ fun CreateRoomScreen(
                                         .weight(1f)
                                         .height(45.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(if (isSelected) BingoLime else BingoElevated)
-                                        .border(1.dp, if (isSelected) BingoLime else BingoBorder, RoundedCornerShape(12.dp))
+                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                                        .border(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
                                         .clickable { onMaxPlayersChange(num) },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -154,7 +155,7 @@ fun CreateRoomScreen(
                                         text = "$num",
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 15.sp,
-                                        color = if (isSelected) Color(0xFF111111) else Color(0xFFA4A8B4)
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else Color(0xFFA4A8B4)
                                     )
                                 }
                             }
@@ -195,8 +196,8 @@ fun CreateRoomScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(19.dp))
-                        .background(BingoSurface)
-                        .border(1.dp, BingoBorder, RoundedCornerShape(19.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(19.dp))
                         .padding(16.dp)
                 ) {
                     Column {
@@ -213,15 +214,15 @@ fun CreateRoomScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(BingoLime.copy(alpha = 0.1f))
-                                    .border(1.dp, BingoLime.copy(alpha = 0.2f), RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), RoundedCornerShape(10.dp))
                                     .padding(horizontal = 11.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = "${state.turnDurationSeconds}s",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = BingoLime
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -232,9 +233,9 @@ fun CreateRoomScreen(
                             valueRange = 15f..60f,
                             steps = 2,
                             colors = SliderDefaults.colors(
-                                thumbColor = BingoLime,
-                                activeTrackColor = BingoLime,
-                                inactiveTrackColor = BingoElevated
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
                             ),
                             modifier = Modifier.padding(top = 12.dp)
                         )
@@ -249,13 +250,40 @@ fun CreateRoomScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                BingoPrimaryButton(
-                    text = "CREATE ROOM",
-                    onClick = onCreateRoom,
-                    icon = Icons.Default.ChevronRight
+                // Section: Choose Game Mode
+                Text(
+                    text = "CHOOSE GAME MODE",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF777C8B),
+                    letterSpacing = 1.3.sp,
+                    modifier = Modifier.padding(start = 3.dp, top = 4.dp)
                 )
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    BingoPrimaryButton(
+                        text = "PLAY VS BOTS",
+                        onClick = onPlayVsBots,
+                        icon = Icons.Default.Star
+                    )
+
+                    BingoPrimaryButton(
+                        text = "ONLINE MULTIPLAYER",
+                        onClick = onCreateOnlineRoom,
+                        variant = BingoButtonVariant.SECONDARY,
+                        icon = Icons.AutoMirrored.Filled.ArrowForward
+                    )
+
+                    BingoPrimaryButton(
+                        text = "LOCAL NETWORK (NEARBY)",
+                        onClick = onHostNearbyRoom,
+                        variant = BingoButtonVariant.SECONDARY,
+                        icon = Icons.Default.Person
+                    )
+                }
             }
         }
     }
