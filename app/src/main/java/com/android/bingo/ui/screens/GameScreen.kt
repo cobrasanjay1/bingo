@@ -1,6 +1,5 @@
 package com.android.bingo.ui.screens
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,13 +23,13 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,14 +55,7 @@ import com.android.bingo.ui.GameUiState
 import com.android.bingo.ui.components.ErrorBanner
 import com.android.bingo.ui.components.PlayerAvatar
 import com.android.bingo.ui.components.WordProgressDisplay
-import com.android.bingo.ui.theme.BingoBackground
-import com.android.bingo.ui.theme.BingoBorder
 import com.android.bingo.ui.theme.BingoDanger
-import com.android.bingo.ui.theme.BingoLime
-import com.android.bingo.ui.theme.BingoMuted
-import com.android.bingo.ui.theme.BingoPurple
-import com.android.bingo.ui.theme.BingoSuccess
-import com.android.bingo.ui.theme.BingoSurface
 
 @Composable
 fun GameScreen(
@@ -95,64 +87,41 @@ fun GameScreen(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = BingoBackground
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             ErrorBanner(message = state.errorMessage, onDismiss = onDismissError)
 
-            // Game Top Header
+            // Game Top Header: Back Arrow on Left, Title centered
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .padding(horizontal = 15.dp),
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Text(
-                        text = if (state.gameMode == GameMode.ONLINE_MULTIPLAYER) "ROOM" else "MODE",
-                        fontSize = 10.sp,
-                        color = Color(0xFF666B78),
-                        letterSpacing = 1.sp
-                    )
-                    Text(
-                        text = when (state.gameMode) {
-                            GameMode.LOCAL_BOTS -> "VS BOTS"
-                            GameMode.NEARBY -> "NEARBY"
-                            GameMode.ONLINE_MULTIPLAYER -> state.roomCode
-                        },
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        letterSpacing = 1.sp
+                IconButton(onClick = { showLeaveDialog = true }, modifier = Modifier.size(38.dp)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Leave game",
+                        tint = Color.White
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(if (state.connected) BingoSuccess else BingoDanger)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = when {
-                            state.gameMode == GameMode.LOCAL_BOTS -> "OFFLINE"
-                            !state.connected -> "RECONNECTING"
-                            state.gameMode == GameMode.NEARBY -> "NEARBY"
-                            else -> "LIVE"
-                        },
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (state.connected) BingoSuccess else BingoDanger
-                    )
-                }
+                Text(
+                    text = when (state.gameMode) {
+                        GameMode.LOCAL_BOTS -> "VS BOTS"
+                        GameMode.NEARBY -> "NEARBY"
+                        GameMode.ONLINE_MULTIPLAYER -> "ROOM ${state.roomCode}"
+                    },
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    letterSpacing = 1.sp
+                )
 
-                IconButton(onClick = { showLeaveDialog = true }, modifier = Modifier.size(35.dp)) {
-                    Icon(imageVector = Icons.Default.MoreVert, contentDescription = "Leave game", tint = Color.White)
-                }
+                Spacer(modifier = Modifier.size(38.dp))
             }
 
             // Turn Banner
@@ -160,18 +129,17 @@ fun GameScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(66.dp)
                     .background(
                         Brush.horizontalGradient(
-                            if (isMyTurn) listOf(BingoLime.copy(alpha = 0.14f), BingoLime.copy(alpha = 0.025f))
-                            else listOf(BingoPurple.copy(alpha = 0.16f), BingoPurple.copy(alpha = 0.02f))
+                            if (isMyTurn) listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), MaterialTheme.colorScheme.primary.copy(alpha = 0.025f))
+                            else listOf(MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f), MaterialTheme.colorScheme.secondary.copy(alpha = 0.02f))
                         )
                     )
                     .border(
                         1.dp,
-                        if (isMyTurn) BingoLime.copy(alpha = 0.14f) else BingoPurple.copy(alpha = 0.18f)
+                        if (isMyTurn) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
                     )
-                    .padding(horizontal = 17.dp),
+                    .padding(horizontal = 15.dp, vertical = 10.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Row(
@@ -179,7 +147,7 @@ fun GameScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    PlayerAvatar(name = currentPlayer?.name ?: "", playerIndex = state.currentTurnIndex, size = 34.dp, showOnlineDot = false)
+                    PlayerAvatar(name = currentPlayer?.name ?: "", playerIndex = state.currentTurnIndex, size = 36.dp, showOnlineDot = false)
 
                     Spacer(modifier = Modifier.width(10.dp))
 
@@ -188,31 +156,35 @@ fun GameScreen(
                             text = if (isMyTurn) "YOUR TURN" else "${currentPlayer?.name?.uppercase() ?: "OPPONENT"}'S TURN",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (isMyTurn) BingoLime else Color(0xFFA58CFF),
+                            color = if (isMyTurn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
                             letterSpacing = 1.sp
                         )
                         Text(
-                            text = if (isMyTurn) "Tap any uncalled number on your card to call it!" else "${currentPlayer?.name ?: "Opponent"} is thinking...",
+                            text = if (isMyTurn) "Tap any uncalled number to call" else "${currentPlayer?.name ?: "Opponent"} is thinking...",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                     }
 
-                    // Timer ring
+                    // Countdown Timer Badge
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(BingoSurface)
-                            .border(1.5.dp, if (isMyTurn) BingoLime else BingoPurple, CircleShape),
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isMyTurn) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f))
+                            .border(
+                                1.dp,
+                                if (isMyTurn) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f),
+                                RoundedCornerShape(10.dp)
+                            )
+                            .padding(horizontal = 9.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "${state.turnSecondsRemaining}",
+                            text = "⏱ ${state.turnSecondsRemaining}s",
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isMyTurn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
                         )
                     }
                 }
@@ -245,10 +217,10 @@ fun GameScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
-                            .background(BingoSurface)
+                            .background(MaterialTheme.colorScheme.surface)
                             .border(
                                 width = if (isMyTurn) 1.5.dp else 1.dp,
-                                color = if (isMyTurn) BingoLime.copy(alpha = 0.5f) else BingoBorder,
+                                color = if (isMyTurn) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline,
                                 shape = RoundedCornerShape(18.dp)
                             )
                             .padding(12.dp)
@@ -266,7 +238,7 @@ fun GameScreen(
                                         text = l,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = BingoLime,
+                                        color = MaterialTheme.colorScheme.primary,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -297,7 +269,7 @@ fun GameScreen(
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(
                                                 when {
-                                                    isLineCell -> BingoLime.copy(alpha = 0.15f)
+                                                    isLineCell -> MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                                                     isMarked -> Color(0xFF1A1C23)
                                                     isClickable -> Color(0xFF282B35)
                                                     else -> Color(0xFF1E2028)
@@ -306,8 +278,8 @@ fun GameScreen(
                                             .border(
                                                 width = if (isLineCell || isClickable) 1.5.dp else 1.dp,
                                                 color = when {
-                                                    isLineCell -> BingoLime
-                                                    isClickable -> BingoLime.copy(alpha = 0.6f)
+                                                    isLineCell -> MaterialTheme.colorScheme.primary
+                                                    isClickable -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
                                                     else -> Color.White.copy(alpha = 0.07f)
                                                 },
                                                 shape = RoundedCornerShape(8.dp)
@@ -323,7 +295,7 @@ fun GameScreen(
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = when {
-                                                isLineCell -> BingoLime
+                                                isLineCell -> MaterialTheme.colorScheme.primary
                                                 isMarked -> Color(0xFF717583)
                                                 isClickable -> Color.White
                                                 else -> Color.White.copy(alpha = 0.4f)
@@ -352,34 +324,38 @@ fun GameScreen(
                 // Opponents Strip
                 if (opponents.isNotEmpty()) {
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed(opponents) { index, opp ->
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(13.dp))
-                                    .background(BingoSurface)
-                                    .border(1.dp, BingoBorder, RoundedCornerShape(13.dp))
-                                    .padding(8.dp)
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(13.dp))
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    PlayerAvatar(name = opp.name, playerIndex = index + 1, size = 30.dp)
-                                    Spacer(modifier = Modifier.width(7.dp))
-                                    Column {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        PlayerAvatar(name = opp.name, playerIndex = index + 1, size = 26.dp)
                                         Text(text = opp.name, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                        WordProgressDisplay(completedLineCount = opp.completedLineCount, isCompact = true)
-                                    }
-                                    if (opp.isBot) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(BingoPurple.copy(alpha = 0.15f))
-                                                .padding(horizontal = 6.dp, vertical = 4.dp)
-                                        ) {
-                                            Text(text = "BOT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB6A5FF))
+                                        if (opp.isBot) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(5.dp))
+                                                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f))
+                                                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(text = "BOT", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.secondary)
+                                            }
                                         }
                                     }
+                                    WordProgressDisplay(completedLineCount = opp.completedLineCount, isCompact = true)
                                 }
                             }
                         }
@@ -407,15 +383,15 @@ fun GameScreen(
                                     modifier = Modifier
                                         .size(33.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(if (isLatest) BingoLime else BingoSurface)
-                                        .border(1.dp, if (isLatest) BingoLime else BingoBorder, RoundedCornerShape(10.dp)),
+                                        .background(if (isLatest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                                        .border(1.dp, if (isLatest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "$num",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = if (isLatest) Color(0xFF111111) else Color(0xFF777B88)
+                                        color = if (isLatest) MaterialTheme.colorScheme.onPrimary else Color(0xFF777B88)
                                     )
                                 }
                             }

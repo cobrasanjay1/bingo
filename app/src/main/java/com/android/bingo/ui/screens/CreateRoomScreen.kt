@@ -267,6 +267,7 @@ fun CreateRoomScreen(
                     BingoPrimaryButton(
                         text = "PLAY VS BOTS",
                         onClick = onPlayVsBots,
+                        variant = BingoButtonVariant.SECONDARY,
                         icon = Icons.Default.Star
                     )
 

@@ -25,12 +25,18 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +50,7 @@ import com.android.bingo.ui.GameUiState
 import com.android.bingo.ui.components.AppHeader
 import com.android.bingo.ui.components.BingoToggle
 import com.android.bingo.ui.components.PlayerAvatar
+import com.android.bingo.ui.theme.BingoMuted
 
 @Composable
 fun SettingsScreen(
@@ -54,6 +61,110 @@ fun SettingsScreen(
     onToggleHaptics: (Boolean) -> Unit,
     onThemeChange: (String) -> Unit
 ) {
+    var showHowToPlay by remember { mutableStateOf(false) }
+    var showAboutBingo by remember { mutableStateOf(false) }
+
+    if (showHowToPlay) {
+        AlertDialog(
+            onDismissRequest = { showHowToPlay = false },
+            title = {
+                Text(
+                    text = "How to Play BINGO",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = Color.White
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "1. Setup Your Card",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Shuffle or swap numbers on your 5x5 card before locking.",
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.8f)
+                    )
+
+                    Text(
+                        text = "2. Take Turns Calling Numbers",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Tap any uncalled number on your turn. Every player marks that number on their card.",
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.8f)
+                    )
+
+                    Text(
+                        text = "3. Complete 5 Lines to Win",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Complete 5 horizontal, vertical, or diagonal lines to get BINGO!",
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.8f)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHowToPlay = false }) {
+                    Text("GOT IT", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(20.dp)
+        )
+    }
+
+    if (showAboutBingo) {
+        AlertDialog(
+            onDismissRequest = { showAboutBingo = false },
+            title = {
+                Text(
+                    text = "About BINGO",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = Color.White
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "BINGO Multiplayer Engine",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "A modern multiplayer Bingo game engine built with Pure Kotlin, Jetpack Compose, Ktor, Render WebSockets, Supabase PostgreSQL, and Google Nearby Connections for offline play.",
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.8f)
+                    )
+                    Text(
+                        text = "Designed with Figma UI & Material 3.",
+                        fontSize = 11.sp,
+                        color = BingoMuted
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAboutBingo = false }) {
+                    Text("CLOSE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(20.dp)
+        )
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -85,7 +196,7 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        PlayerAvatar(name = state.playerName, playerIndex = 0, size = 64.dp)
+                        PlayerAvatar(name = state.playerName, playerIndex = 0, size = 64.dp, showOnlineDot = false)
                         Spacer(modifier = Modifier.width(13.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
@@ -234,8 +345,8 @@ fun SettingsScreen(
                         .padding(horizontal = 14.dp)
                 ) {
                     Column {
-                        LinkListItem(icon = Icons.Default.Star, title = "How to play")
-                        LinkListItem(icon = Icons.Default.Info, title = "About BINGO")
+                        LinkListItem(icon = Icons.Default.Star, title = "How to play", onClick = { showHowToPlay = true })
+                        LinkListItem(icon = Icons.Default.Info, title = "About BINGO", onClick = { showAboutBingo = true })
                     }
                 }
 
@@ -292,13 +403,14 @@ fun SettingLineItem(
 @Composable
 fun LinkListItem(
     icon: ImageVector,
-    title: String
+    title: String,
+    onClick: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(59.dp)
-            .clickable {},
+            .clickable { onClick() },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {

@@ -19,9 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -29,27 +27,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.bingo.ui.GameMode
 import com.android.bingo.ui.GameUiState
-import com.android.bingo.ui.components.BingoButtonVariant
-import com.android.bingo.ui.components.ErrorBanner
 import com.android.bingo.ui.components.AppHeader
+import com.android.bingo.ui.components.BingoButtonVariant
 import com.android.bingo.ui.components.BingoPrimaryButton
+import com.android.bingo.ui.components.ErrorBanner
 import com.android.bingo.ui.components.PlayerAvatar
 import com.android.bingo.ui.theme.BingoBackground
 import com.android.bingo.ui.theme.BingoBorder
@@ -71,8 +62,6 @@ fun LobbyScreen(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val isNearby = state.gameMode == GameMode.NEARBY
-    val clipboardManager = LocalClipboardManager.current
-    var copied by remember { mutableStateOf(false) }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -128,46 +117,14 @@ fun LobbyScreen(
                                 color = Color(0xFF8F94A3),
                                 modifier = Modifier.padding(top = 8.dp)
                             )
-                        } else Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(top = 10.dp)
-                        ) {
+                        } else {
                             Box(
                                 modifier = Modifier
-                                    .height(36.dp)
+                                    .padding(top = 10.dp)
+                                    .height(38.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(Color.White.copy(alpha = 0.06f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(10.dp))
-                                    .clickable {
-                                        clipboardManager.setText(AnnotatedString(state.roomCode))
-                                        copied = true
-                                    }
-                                    .padding(horizontal = 14.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = if (copied) "COPIED" else "COPY",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.White
-                                    )
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .height(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color.White.copy(alpha = 0.06f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(10.dp))
+                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
                                     .clickable {
                                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                             type = "text/plain"
@@ -175,12 +132,12 @@ fun LobbyScreen(
                                         }
                                         context.startActivity(android.content.Intent.createChooser(send, "Share room code"))
                                     }
-                                    .padding(horizontal = 14.dp),
+                                    .padding(horizontal = 20.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(imageVector = Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Icon(imageVector = Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(7.dp))
                                     Text(text = "SHARE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                                 }
                             }
