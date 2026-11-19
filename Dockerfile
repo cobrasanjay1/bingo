@@ -2,8 +2,7 @@
 FROM eclipse-temurin:17-jdk-alpine AS build
 WORKDIR /app
 COPY . .
-ENV BUILD_BACKEND_ONLY=true
-RUN ./gradlew :backend:shadowJar --no-daemon
+RUN BUILD_BACKEND_ONLY=true ./gradlew :backend:shadowJar --no-daemon -Porg.gradle.java.installations.auto-download=false
 
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
