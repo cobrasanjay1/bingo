@@ -20,6 +20,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
@@ -32,7 +33,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class BingoApiClient(
-    baseUrl: String = "https://bingo-backend.onrender.com"
+    baseUrl: String = "https://bingo-q0ln.onrender.com"
 ) {
     var serverUrl: String = baseUrl.trimEnd('/')
 
@@ -57,6 +58,9 @@ class BingoApiClient(
             contentType(ContentType.Application.Json)
             setBody(CreateRoomRequest(displayName, includeDiagonals, tieMode))
         }
+        if (!res.status.isSuccess()) {
+            error("Server Error (${res.status}): Please check your Server URL.")
+        }
         res.body()
     }
 
@@ -68,11 +72,17 @@ class BingoApiClient(
             contentType(ContentType.Application.Json)
             setBody(JoinRoomRequest(displayName))
         }
+        if (!res.status.isSuccess()) {
+            error("Server Error (${res.status}): Room not found or unable to join.")
+        }
         res.body()
     }
 
     suspend fun getRoomSnapshot(roomCode: String): Result<RoomSnapshot> = runCatching {
         val res = client.get("$serverUrl/api/rooms/${roomCode.uppercase()}")
+        if (!res.status.isSuccess()) {
+            error("Server Error (${res.status}): Failed to fetch room.")
+        }
         res.body()
     }
 
@@ -81,10 +91,13 @@ class BingoApiClient(
         playerId: String,
         cardCells: List<Int>
     ): Result<Unit> = runCatching {
-        client.post("$serverUrl/api/rooms/${roomCode.uppercase()}/lock-card") {
+        val res = client.post("$serverUrl/api/rooms/${roomCode.uppercase()}/lock-card") {
             header("X-Player-ID", playerId)
             contentType(ContentType.Application.Json)
             setBody(LockCardRequest(cardCells))
+        }
+        if (!res.status.isSuccess()) {
+            error("Server Error (${res.status}): Failed to lock card.")
         }
     }
 
@@ -94,6 +107,9 @@ class BingoApiClient(
     ): Result<RoomSnapshot> = runCatching {
         val res = client.post("$serverUrl/api/rooms/${roomCode.uppercase()}/start") {
             header("X-Player-ID", hostPlayerId)
+        }
+        if (!res.status.isSuccess()) {
+            error("Server Error (${res.status}): Failed to start game.")
         }
         res.body()
     }
@@ -107,6 +123,9 @@ class BingoApiClient(
             header("X-Player-ID", playerId)
             contentType(ContentType.Application.Json)
             setBody(CallNumberRequest(number))
+        }
+        if (!res.status.isSuccess()) {
+            error("Server Error (${res.status}): Failed to call number.")
         }
         res.body()
     }

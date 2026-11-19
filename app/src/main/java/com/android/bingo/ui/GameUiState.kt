@@ -31,7 +31,7 @@ data class GameUiState(
     val winners: List<LocalPlayer> = emptyList(),
 
     // Online Multiplayer
-    val serverUrl: String = "https://bingo-backend.onrender.com",
+    val serverUrl: String = "https://bingo-q0ln.onrender.com",
     val roomCode: String = "",
     val myPlayerId: String = "",
     val isHost: Boolean = false,
