@@ -437,6 +437,43 @@ object GameService {
         )
     }
 
+    fun leaveRoom(roomCode: String, playerId: String): RoomSnapshot? {
+        return DatabaseFactory.query { conn ->
+            val roomStmt = conn.prepareStatement("SELECT id, host_player_id, status FROM rooms WHERE code = ? FOR UPDATE")
+            roomStmt.setString(1, roomCode.uppercase())
+            val roomRs = roomStmt.executeQuery()
+            if (!roomRs.next()) return@query null
+
+            val roomId = roomRs.getString("id")
+            val hostId = roomRs.getString("host_player_id")
+
+            val delStmt = conn.prepareStatement("DELETE FROM players WHERE id = ? AND room_id = ?")
+            delStmt.setString(1, playerId)
+            delStmt.setString(2, roomId)
+            delStmt.executeUpdate()
+
+            val remStmt = conn.prepareStatement("SELECT id FROM players WHERE room_id = ? ORDER BY join_order ASC")
+            remStmt.setString(1, roomId)
+            val remRs = remStmt.executeQuery()
+            val remainingIds = mutableListOf<String>()
+            while (remRs.next()) remainingIds.add(remRs.getString(1))
+
+            if (remainingIds.isEmpty()) {
+                val closeStmt = conn.prepareStatement("UPDATE rooms SET status = 'FINISHED' WHERE id = ?")
+                closeStmt.setString(1, roomId)
+                closeStmt.executeUpdate()
+            } else if (hostId == playerId) {
+                val newHostId = remainingIds.first()
+                val updateHostStmt = conn.prepareStatement("UPDATE rooms SET host_player_id = ? WHERE id = ?")
+                updateHostStmt.setString(1, newHostId)
+                updateHostStmt.setString(2, roomId)
+                updateHostStmt.executeUpdate()
+            }
+
+            getRoomSnapshotInternal(conn, roomId)
+        }
+    }
+
     private fun generateRoomCode(): String {
         val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         return (1..5).map { chars.random(Random) }.joinToString("")

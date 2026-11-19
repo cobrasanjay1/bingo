@@ -230,8 +230,8 @@ class GameViewModel : ViewModel() {
 
         val newHistory = state.callHistory + number
         val allWinners = updatedPlayers.filter { it.isWinnerPlayer }
-        // "Allow simultaneous winners" off => the earliest seat wins a tie.
-        val winningPlayers = if (state.simultaneousWinners) allWinners else allWinners.take(1)
+        val callerWinner = allWinners.firstOrNull { it.id == state.currentPlayer?.id } ?: allWinners.firstOrNull()
+        val winningPlayers = if (callerWinner != null) listOf(callerWinner) else emptyList()
 
         if (winningPlayers.isNotEmpty()) {
             stopTimerAndBotJob()
@@ -710,6 +710,11 @@ class GameViewModel : ViewModel() {
     }
 
     fun backToHome() {
+        val code = _uiState.value.roomCode
+        val pid = _uiState.value.myPlayerId
+        if (code.isNotBlank() && pid.isNotBlank()) {
+            viewModelScope.launch { apiClient.leaveRoom(code, pid) }
+        }
         stopTimerAndBotJob()
         wsJob?.cancel()
         stopNearby()

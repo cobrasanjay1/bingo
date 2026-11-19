@@ -110,5 +110,18 @@ fun Route.roomRoutes() {
             )
             call.respond(HttpStatusCode.OK, snapshot)
         }
+
+        // Leave Room
+        post("/{code}/leave") {
+            val code = call.parameters["code"] ?: return@post call.respond(HttpStatusCode.BadRequest, "Missing room code")
+            val playerId = call.request.headers["X-Player-ID"]
+            if (playerId != null) {
+                val snapshot = GameService.leaveRoom(code, playerId)
+                if (snapshot != null) {
+                    broadcastToRoom(code, snapshotMessage("SNAPSHOT", code, playerId, snapshot))
+                }
+            }
+            call.respond(HttpStatusCode.OK, mapOf("status" to "LEFT"))
+        }
     }
 }

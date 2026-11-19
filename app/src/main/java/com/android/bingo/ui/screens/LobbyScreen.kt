@@ -292,7 +292,6 @@ fun LobbyScreen(
 
                 // Footer Actions
                 val isRoomFull = state.players.size >= state.maxPlayers
-                val canStartGame = !state.isHost || isRoomFull
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -309,15 +308,20 @@ fun LobbyScreen(
                         color = Color(0xFF8A8E9C)
                     )
 
+                    if (state.isHost) {
+                        BingoPrimaryButton(
+                            text = if (isRoomFull) "START GAME" else "WAITING FOR PLAYERS (${state.players.size}/${state.maxPlayers})",
+                            onClick = onStartGame,
+                            enabled = isRoomFull,
+                            variant = if (isRoomFull) BingoButtonVariant.PRIMARY else BingoButtonVariant.SECONDARY,
+                            icon = Icons.Default.ChevronRight
+                        )
+                    }
+
                     BingoPrimaryButton(
-                        text = when {
-                            !state.isHost -> "CHANGE MY CARD"
-                            isRoomFull -> "START GAME"
-                            else -> "WAITING FOR PLAYERS (${state.players.size}/${state.maxPlayers})"
-                        },
+                        text = "CHANGE MY CARD",
                         onClick = onGoToCardSetup,
-                        enabled = canStartGame,
-                        variant = if (state.isHost && isRoomFull) BingoButtonVariant.PRIMARY else BingoButtonVariant.SECONDARY,
+                        variant = BingoButtonVariant.SECONDARY,
                         icon = Icons.Default.ChevronRight
                     )
 

@@ -154,6 +154,16 @@ class BingoApiClient(
         res.body()
     }
 
+    suspend fun leaveRoom(
+        roomCode: String,
+        playerId: String
+    ): Result<Unit> = runCatching {
+        if (roomCode.isBlank() || playerId.isBlank()) return@runCatching
+        client.post("$serverUrl/api/rooms/${roomCode.uppercase()}/leave") {
+            header("X-Player-ID", playerId)
+        }
+    }
+
     /** Connects and keeps reconnecting (with back-off) until the returned Job is cancelled. */
     fun connectWebSocket(
         scope: CoroutineScope,
