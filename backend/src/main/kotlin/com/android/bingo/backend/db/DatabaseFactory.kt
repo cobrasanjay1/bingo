@@ -77,7 +77,12 @@ object DatabaseFactory {
             }
 
             val baseJdbcUrl = "jdbc:postgresql://$host:$port$path"
-            val finalJdbcUrl = if (!query.isNullOrBlank()) "$baseJdbcUrl?$query" else baseJdbcUrl
+            val queryParams = if (!query.isNullOrBlank()) {
+                if (query.contains("prepareThreshold")) query else "$query&prepareThreshold=0"
+            } else {
+                "prepareThreshold=0"
+            }
+            val finalJdbcUrl = "$baseJdbcUrl?$queryParams"
 
             Triple(finalJdbcUrl, user, pass)
         } catch (e: Exception) {
