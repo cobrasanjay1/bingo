@@ -550,9 +550,33 @@ class GameViewModel : ViewModel() {
             return
         }
 
+        // Optimistic UI update: mark cell locally with ZERO latency for instant feedback!
+        val mePlayer = state.me
+        if (mePlayer != null && number in mePlayer.card.cells && number !in mePlayer.markedNumbers) {
+            val res = applyCall(mePlayer.card, mePlayer.markedNumbers, number, mePlayer.completedLines, state.includeDiagonals)
+            val updatedMe = mePlayer.copy(markedNumbers = res.markedNumbers, completedLines = res.completedLines)
+            val updatedPlayers = state.players.map { if (it.id == mePlayer.id) updatedMe else it }
+            _uiState.update {
+                it.copy(
+                    players = updatedPlayers,
+                    callHistory = if (number !in it.callHistory) it.callHistory + number else it.callHistory
+                )
+            }
+        }
+
         viewModelScope.launch {
-            apiClient.callNumber(state.roomCode, state.myPlayerId, number)
-                .onFailure { err -> _uiState.update { it.copy(errorMessage = err.message) } }
+            val callMsg = WsMessage(
+                type = "CALL_NUMBER",
+                roomCode = state.roomCode,
+                playerId = state.myPlayerId,
+                payload = json.encodeToString(CallNumberRequest(number))
+            )
+            val sentWs = apiClient.sendWebSocketMessage(callMsg)
+            if (!sentWs) {
+                // Fallback to HTTP REST if WebSocket is reconnecting
+                apiClient.callNumber(state.roomCode, state.myPlayerId, number)
+                    .onFailure { err -> _uiState.update { it.copy(errorMessage = err.message) } }
+            }
         }
     }
 

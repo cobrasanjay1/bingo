@@ -13,6 +13,7 @@ import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.get
@@ -27,6 +28,7 @@ import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
+import io.ktor.websocket.send
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,18 +51,19 @@ class BingoApiClient(
         isLenient = true
     }
 
+    private var activeWsSession: DefaultClientWebSocketSession? = null
+
     private val client = HttpClient(CIO) {
         install(ContentNegotiation) {
             json(json)
         }
         install(WebSockets) {
-            pingInterval = 15_000
+            pingInterval = 10_000
         }
-        // Render's free tier can take ~50s to wake up; the defaults (15s) fail first try.
         install(HttpTimeout) {
-            requestTimeoutMillis = 70_000
-            connectTimeoutMillis = 30_000
-            socketTimeoutMillis = 70_000
+            requestTimeoutMillis = 60_000
+            connectTimeoutMillis = 20_000
+            socketTimeoutMillis = 60_000
         }
     }
 
@@ -154,6 +157,14 @@ class BingoApiClient(
         res.body()
     }
 
+    suspend fun sendWebSocketMessage(message: WsMessage): Boolean {
+        val session = activeWsSession ?: return false
+        return runCatching {
+            session.send(Frame.Text(json.encodeToString(message)))
+            true
+        }.getOrDefault(false)
+    }
+
     suspend fun leaveRoom(
         roomCode: String,
         playerId: String
@@ -181,18 +192,25 @@ class BingoApiClient(
             while (isActive) {
                 try {
                     client.webSocket(wsUrl) {
+                        activeWsSession = this
                         attempt = 0
                         onConnection(true)
-                        for (frame in incoming) {
-                            if (frame is Frame.Text) {
-                                runCatching { json.decodeFromString<WsMessage>(frame.readText()) }
-                                    .onSuccess(onMessage)
+                        try {
+                            for (frame in incoming) {
+                                if (frame is Frame.Text) {
+                                    runCatching { json.decodeFromString<WsMessage>(frame.readText()) }
+                                        .onSuccess(onMessage)
+                                }
                             }
+                        } finally {
+                            activeWsSession = null
                         }
                     }
                 } catch (e: CancellationException) {
+                    activeWsSession = null
                     throw e
                 } catch (e: Exception) {
+                    activeWsSession = null
                     // fall through to reconnect
                 }
                 onConnection(false)
