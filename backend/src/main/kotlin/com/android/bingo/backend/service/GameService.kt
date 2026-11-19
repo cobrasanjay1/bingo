@@ -241,13 +241,18 @@ object GameService {
             insertCallStmt.setTimestamp(6, Timestamp(System.currentTimeMillis()))
             insertCallStmt.executeUpdate()
 
+            // Fetch existing winners_json
+            val winnersJson = runCatching { roomRs.getString("winners_json") }.getOrNull()
+            val existingWinners: List<String> = if (winnersJson.isNullOrBlank()) emptyList() else runCatching { json.decodeFromString<List<String>>(winnersJson) }.getOrDefault(emptyList())
+            val winnersList = existingWinners.toMutableList()
+
             // Update all players' marked numbers & completed lines
             val fetchPlayersStmt = conn.prepareStatement("SELECT id, card, marked_numbers, completed_lines FROM players WHERE room_id = ? ORDER BY join_order ASC")
             fetchPlayersStmt.setString(1, roomId)
             val playersRs = fetchPlayersStmt.executeQuery()
 
             val playerIds = mutableListOf<String>()
-            val winningPlayerIds = mutableListOf<String>()
+            val newlyCompletedPlayerIds = mutableListOf<String>()
 
             while (playersRs.next()) {
                 val pId = playersRs.getString("id")
@@ -284,44 +289,55 @@ object GameService {
                 updatePlayerStmt.setString(4, pId)
                 updatePlayerStmt.executeUpdate()
 
-                if (isWinner(result.completedLines.size)) {
-                    winningPlayerIds.add(pId)
+                if (pId !in winnersList && isWinner(result.completedLines.size)) {
+                    newlyCompletedPlayerIds.add(pId)
                 }
             }
 
-            // Determine if game is finished or advance turn
+            // Sequential Winner Ranking Logic:
+            // The active caller gets first priority to secure the current rank if they complete 5 lines.
+            if (newlyCompletedPlayerIds.isNotEmpty()) {
+                val turnWinner = newlyCompletedPlayerIds.firstOrNull { it == currentTurnId } ?: newlyCompletedPlayerIds.first()
+                if (turnWinner !in winnersList) {
+                    winnersList.add(turnWinner)
+                }
+            }
+
+            // Determine active players remaining (who haven't ranked yet)
+            val activePlayerIds = playerIds.filter { it !in winnersList }
+
             var nextStatus = "PLAYING"
             var nextTurnId: String? = null
             var nextDeadline: Timestamp? = null
 
-            if (winningPlayerIds.isNotEmpty()) {
-                if (tieMode == "SINGLE_WINNER" && winningPlayerIds.size > 1) {
-                    val singleWinner = winningPlayerIds.firstOrNull { it == currentTurnId } ?: winningPlayerIds.first()
-                    winningPlayerIds.clear()
-                    winningPlayerIds.add(singleWinner)
+            if (activePlayerIds.size <= 1 || nextSeq >= 25) {
+                // Game Over: assign the final remaining player their rank
+                activePlayerIds.forEach { remId ->
+                    if (remId !in winnersList) winnersList.add(remId)
                 }
                 nextStatus = "FINISHED"
-            } else if (nextSeq >= 25) {
-                nextStatus = "FINISHED"
+                nextTurnId = null
+                nextDeadline = null
             } else {
-                val currentIndex = playerIds.indexOf(currentTurnId)
-                val nextIndex = if (currentIndex != -1) (currentIndex + 1) % playerIds.size else 0
-                nextTurnId = playerIds[nextIndex]
+                val currentIndex = activePlayerIds.indexOf(currentTurnId)
+                val nextIndex = if (currentIndex != -1) (currentIndex + 1) % activePlayerIds.size else 0
+                nextTurnId = activePlayerIds[nextIndex]
                 nextDeadline = Timestamp(System.currentTimeMillis() + turnSeconds * 1000L)
             }
 
             val updateRoomStmt = conn.prepareStatement(
                 """
                 UPDATE rooms
-                SET status = ?, current_turn_player_id = ?, turn_deadline = ?, updated_at = ?
+                SET status = ?, current_turn_player_id = ?, turn_deadline = ?, winners_json = ?, updated_at = ?
                 WHERE id = ?
                 """.trimIndent()
             )
             updateRoomStmt.setString(1, nextStatus)
             updateRoomStmt.setString(2, nextTurnId)
             updateRoomStmt.setTimestamp(3, nextDeadline)
-            updateRoomStmt.setTimestamp(4, Timestamp(System.currentTimeMillis()))
-            updateRoomStmt.setString(5, roomId)
+            updateRoomStmt.setString(4, json.encodeToString(winnersList))
+            updateRoomStmt.setTimestamp(5, Timestamp(System.currentTimeMillis()))
+            updateRoomStmt.setString(6, roomId)
             updateRoomStmt.executeUpdate()
 
             getRoomSnapshotInternal(conn, roomId)

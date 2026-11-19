@@ -1,0 +1,1 @@
+ALTER TABLE rooms ADD COLUMN winners_json TEXT NOT NULL DEFAULT '[]';
