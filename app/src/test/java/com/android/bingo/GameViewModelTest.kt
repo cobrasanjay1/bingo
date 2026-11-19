@@ -1,0 +1,99 @@
+package com.android.bingo
+
+import com.android.bingo.ui.GameScreenState
+import com.android.bingo.ui.GameViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class GameViewModelTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun testInitialStateAndSettingsUpdate() {
+        val viewModel = GameViewModel()
+        assertEquals("Player 1", viewModel.uiState.value.playerName)
+        assertEquals(3, viewModel.uiState.value.botCount)
+        assertTrue(viewModel.uiState.value.includeDiagonals)
+
+        viewModel.updatePlayerName("Alice")
+        assertEquals("Alice", viewModel.uiState.value.playerName)
+
+        viewModel.updateBotCount(2)
+        assertEquals(2, viewModel.uiState.value.botCount)
+
+        viewModel.toggleDiagonals(false)
+        assertFalse(viewModel.uiState.value.includeDiagonals)
+    }
+
+    @Test
+    fun testGoToCardSetupAndStartGame() {
+        val viewModel = GameViewModel()
+        viewModel.updatePlayerName("Bob")
+        viewModel.updateBotCount(2)
+        viewModel.goToCardSetup()
+
+        assertEquals(GameScreenState.CARD_SETUP, viewModel.uiState.value.screenState)
+
+        viewModel.startGame()
+
+        assertEquals(GameScreenState.PLAYING, viewModel.uiState.value.screenState)
+        assertEquals(3, viewModel.uiState.value.players.size) // 1 human + 2 bots
+        assertEquals("Bob", viewModel.uiState.value.players[0].name)
+        assertFalse(viewModel.uiState.value.players[0].isBot)
+        assertTrue(viewModel.uiState.value.players[1].isBot)
+        assertTrue(viewModel.uiState.value.players[2].isBot)
+    }
+
+    @Test
+    fun testCallingNumbersUpdatesState() {
+        val viewModel = GameViewModel()
+        viewModel.startGame()
+
+        val initialHistorySize = viewModel.uiState.value.callHistory.size
+        val numberToCall = viewModel.uiState.value.uncalledNumbers.first()
+
+        viewModel.callNumber(numberToCall)
+
+        assertTrue(viewModel.uiState.value.callHistory.contains(numberToCall))
+        assertEquals(initialHistorySize + 1, viewModel.uiState.value.callHistory.size)
+    }
+
+    @Test
+    fun testWinningGameTransitionsToFinishedState() {
+        val viewModel = GameViewModel()
+        viewModel.goToCardSetup()
+        viewModel.startGame()
+
+        for (num in 1..25) {
+            if (viewModel.uiState.value.screenState == GameScreenState.FINISHED) break
+            val uncalled = viewModel.uiState.value.uncalledNumbers
+            if (uncalled.contains(num)) {
+                viewModel.callNumber(num)
+            }
+        }
+
+        assertEquals(GameScreenState.FINISHED, viewModel.uiState.value.screenState)
+        assertTrue(viewModel.uiState.value.winners.isNotEmpty())
+    }
+}
