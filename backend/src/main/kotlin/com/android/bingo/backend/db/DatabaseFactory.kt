@@ -18,9 +18,11 @@ object DatabaseFactory {
 
         val config = HikariConfig().apply {
             if (!databaseUrl.isNullOrBlank()) {
-                jdbcUrl = databaseUrl
-                username = System.getenv("POSTGRES_USER") ?: System.getenv("DB_USER") ?: ""
-                password = System.getenv("POSTGRES_PASSWORD") ?: System.getenv("DB_PASSWORD") ?: ""
+                jdbcUrl = formatJdbcUrl(databaseUrl)
+                val user = System.getenv("POSTGRES_USER") ?: System.getenv("DB_USER")
+                val pass = System.getenv("POSTGRES_PASSWORD") ?: System.getenv("DB_PASSWORD")
+                if (!user.isNullOrBlank()) username = user
+                if (!pass.isNullOrBlank()) password = pass
                 driverClassName = "org.postgresql.Driver"
             } else {
                 jdbcUrl = "jdbc:h2:mem:bingodb;DB_CLOSE_DELAY=-1;MODE=PostgreSQL"
@@ -40,6 +42,18 @@ object DatabaseFactory {
             .locations("classpath:db/migration")
             .load()
         flyway.migrate()
+    }
+
+    private fun formatJdbcUrl(url: String): String {
+        val trimmed = url.trim()
+        return when {
+            trimmed.startsWith("jdbc:postgresql://") -> trimmed
+            trimmed.startsWith("jdbc:postgres://") -> "jdbc:postgresql://" + trimmed.removePrefix("jdbc:postgres://")
+            trimmed.startsWith("postgresql://") -> "jdbc:postgresql://" + trimmed.removePrefix("postgresql://")
+            trimmed.startsWith("postgres://") -> "jdbc:postgresql://" + trimmed.removePrefix("postgres://")
+            trimmed.startsWith("jdbc:") -> trimmed
+            else -> "jdbc:postgresql://$trimmed"
+        }
     }
 
     fun <T> query(block: (Connection) -> T): T {

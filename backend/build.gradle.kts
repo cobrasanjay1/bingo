@@ -25,6 +25,7 @@ dependencies {
     implementation("io.ktor:ktor-server-status-pages-jvm:$ktorVersion")
     implementation("io.ktor:ktor-server-cors-jvm:$ktorVersion")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("ch.qos.logback:logback-classic:1.5.13")
 
     // Database & Migrations
     implementation("org.postgresql:postgresql:42.7.4")
