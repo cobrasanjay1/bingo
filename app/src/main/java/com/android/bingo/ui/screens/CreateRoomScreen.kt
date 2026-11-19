@@ -111,7 +111,7 @@ fun CreateRoomScreen(
                             Text(text = "HOST", fontSize = 11.sp, color = BingoMuted)
                             Text(text = state.playerName, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
-                        PlayerAvatar(playerIndex = 0, size = 34.dp)
+                        PlayerAvatar(name = state.playerName, playerIndex = 0, size = 34.dp)
                     }
                 }
 

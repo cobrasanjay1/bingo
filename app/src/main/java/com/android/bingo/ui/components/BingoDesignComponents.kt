@@ -287,40 +287,51 @@ fun BingoToggle(
     }
 }
 
-data class AvatarData(
-    val name: String,
-    val color: Color,
-    val initials: String
+val avatarColors = listOf(
+    BingoLime,
+    BingoPurple,
+    Color(0xFFFF865B),
+    BingoSuccess,
+    Color(0xFF38BDF8),
+    Color(0xFFF43F5E)
 )
 
-val sampleAvatars = listOf(
-    AvatarData("You", Color(0xFFA6F000), "AJ"),
-    AvatarData("Maya", Color(0xFF7657FF), "MK"),
-    AvatarData("Noah", Color(0xFFFF865B), "NO"),
-    AvatarData("Zoe", Color(0xFF36D399), "ZL")
-)
+fun getInitials(name: String): String {
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) return "?"
+    val parts = trimmed.split("\\s+".toRegex()).filter { it.isNotEmpty() }
+    return when {
+        parts.size >= 2 -> "${parts[0].first().uppercaseChar()}${parts[1].first().uppercaseChar()}"
+        parts.size == 1 -> {
+            val word = parts[0]
+            if (word.length >= 2) "${word[0].uppercaseChar()}${word[1].uppercaseChar()}"
+            else word.uppercase()
+        }
+        else -> "?"
+    }
+}
 
 @Composable
 fun PlayerAvatar(
+    name: String = "",
     playerIndex: Int = 0,
     size: Dp = 42.dp,
-    showOnlineDot: Boolean = true,
-    initialsOverride: String? = null
+    showOnlineDot: Boolean = true
 ) {
-    val avatar = sampleAvatars[playerIndex % sampleAvatars.size]
-    val initials = initialsOverride ?: avatar.initials
+    val color = avatarColors[playerIndex.coerceAtLeast(0) % avatarColors.size]
+    val initials = getInitials(name)
 
     Box(
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(avatar.color.copy(alpha = 0.32f))
-            .border(1.dp, avatar.color.copy(alpha = 0.45f), CircleShape),
+            .background(color.copy(alpha = 0.32f))
+            .border(1.dp, color.copy(alpha = 0.45f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = initials,
-            color = avatar.color,
+            color = color,
             fontWeight = FontWeight.ExtraBold,
             fontSize = (size.value * 0.35f).sp
         )

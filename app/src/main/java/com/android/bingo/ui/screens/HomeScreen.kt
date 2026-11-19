@@ -24,11 +24,16 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,12 +62,86 @@ import com.android.bingo.ui.theme.BingoSurface
 fun HomeScreen(
     state: GameUiState,
     onPlayerNameChange: (String) -> Unit,
+    onBotCountChange: (Int) -> Unit,
     onGoToCreateRoom: () -> Unit,
     onGoToJoinRoom: () -> Unit,
     onGoToSettings: () -> Unit,
     onPlayLocal: () -> Unit,
     onPlayNearby: () -> Unit = {}
 ) {
+    var showBotDialog by remember { mutableStateOf(false) }
+
+    if (showBotDialog) {
+        AlertDialog(
+            onDismissRequest = { showBotDialog = false },
+            title = {
+                Text(
+                    text = "Play vs Bingo Bots",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = Color.White
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(
+                        text = "Select how many bot opponents to play against:",
+                        fontSize = 13.sp,
+                        color = BingoMuted
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(1, 2, 3, 4).forEach { count ->
+                            val isSelected = state.botCount == count
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isSelected) BingoPurple else BingoSurface)
+                                    .border(1.dp, if (isSelected) BingoPurple else BingoBorder, RoundedCornerShape(12.dp))
+                                    .clickable { onBotCountChange(count) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "$count ${if (count == 1) "Bot" else "Bots"}",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp,
+                                    color = if (isSelected) Color.White else Color(0xFFA4A8B4)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                BingoPrimaryButton(
+                    text = "START MATCH",
+                    onClick = {
+                        showBotDialog = false
+                        onPlayLocal()
+                    }
+                )
+            },
+            dismissButton = {
+                Text(
+                    text = "Cancel",
+                    color = BingoMuted,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .clickable { showBotDialog = false }
+                        .padding(12.dp)
+                )
+            },
+            containerColor = BingoBackground,
+            shape = RoundedCornerShape(20.dp)
+        )
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = BingoBackground
@@ -225,7 +304,7 @@ fun HomeScreen(
                             )
                         )
                         .border(1.dp, BingoPurple.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
-                        .clickable { onPlayLocal() }
+                        .clickable { showBotDialog = true }
                         .padding(horizontal = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -243,8 +322,8 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.width(10.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "PLAY LOCAL", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, color = Color.White)
-                        Text(text = "Quick match against Bingo Bot", fontSize = 10.sp, color = Color(0xFF898D9B))
+                        Text(text = "PLAY LOCAL (${state.botCount} ${if (state.botCount == 1) "BOT" else "BOTS"})", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, color = Color.White)
+                        Text(text = "Quick match against Bingo Bots", fontSize = 10.sp, color = Color(0xFF898D9B))
                     }
 
                     Box(
@@ -252,7 +331,7 @@ fun HomeScreen(
                             .background(BingoPurple.copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp))
                             .padding(horizontal = 6.dp, vertical = 4.dp)
                     ) {
-                        Text(text = "BOT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB9AAFF))
+                        Text(text = "${state.botCount} BOT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB9AAFF))
                     }
 
                     Spacer(modifier = Modifier.width(6.dp))

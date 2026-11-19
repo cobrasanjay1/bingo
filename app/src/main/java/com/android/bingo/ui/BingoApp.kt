@@ -38,6 +38,7 @@ fun BingoApp(
             HomeScreen(
                 state = uiState,
                 onPlayerNameChange = viewModel::updatePlayerName,
+                onBotCountChange = viewModel::updateBotCount,
                 onGoToCreateRoom = viewModel::goToCreateRoom,
                 onGoToJoinRoom = viewModel::goToJoinRoom,
                 onGoToSettings = viewModel::goToSettings,

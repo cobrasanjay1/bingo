@@ -185,7 +185,7 @@ fun GameScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    PlayerAvatar(playerIndex = state.currentTurnIndex, size = 34.dp, showOnlineDot = false)
+                    PlayerAvatar(name = currentPlayer?.name ?: "", playerIndex = state.currentTurnIndex, size = 34.dp, showOnlineDot = false)
 
                     Spacer(modifier = Modifier.width(10.dp))
 
