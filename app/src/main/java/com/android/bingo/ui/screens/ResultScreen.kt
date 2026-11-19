@@ -77,14 +77,14 @@ fun ResultScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 20.dp),
+                    .padding(top = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 listOf(BingoLime, BingoPurple, Color(0xFFFF7E55), BingoLime, BingoPurple).forEachIndexed { i, color ->
                     Box(
                         modifier = Modifier
-                            .offset(y = (i * 12).dp)
-                            .size(width = 6.dp, height = 14.dp)
+                            .offset(y = (i * 8).dp)
+                            .size(width = 5.dp, height = 11.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(color)
                     )
@@ -94,16 +94,14 @@ fun ResultScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(20.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Spacer(modifier = Modifier.height(10.dp))
-
                 Text(
                     text = "WE HAVE A WINNER!",
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = BingoLime,
                     letterSpacing = 2.sp
@@ -111,37 +109,37 @@ fun ResultScreen(
 
                 Text(
                     text = "BINGO!",
-                    fontSize = 55.sp,
+                    fontSize = 38.sp,
                     fontWeight = FontWeight.Bold,
                     color = BingoLime,
-                    letterSpacing = 3.sp
+                    letterSpacing = 2.sp
                 )
 
                 Text(
                     text = "Five lines. One brilliant game.",
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = BingoMuted
                 )
 
-                // Winner Stack Avatar + Crown
+                // Winner Avatar + Star
                 Box(
-                    modifier = Modifier.padding(vertical = 8.dp),
+                    modifier = Modifier.padding(vertical = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    PlayerAvatar(name = state.winners.firstOrNull()?.name ?: state.players.firstOrNull()?.name ?: "", playerIndex = 0, size = 76.dp)
+                    PlayerAvatar(name = state.winners.firstOrNull()?.name ?: state.players.firstOrNull()?.name ?: "", playerIndex = 0, size = 52.dp)
                     Box(
                         modifier = Modifier
-                            .offset(x = 28.dp, y = (-28).dp)
-                            .size(24.dp),
+                            .offset(x = 20.dp, y = (-20).dp)
+                            .size(20.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(imageVector = Icons.Default.Star, contentDescription = null, tint = BingoLime, modifier = Modifier.size(22.dp))
+                        Icon(imageVector = Icons.Default.Star, contentDescription = null, tint = BingoLime, modifier = Modifier.size(18.dp))
                     }
                 }
 
                 Text(
                     text = winnersText,
-                    fontSize = 20.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
@@ -151,21 +149,21 @@ fun ResultScreen(
                 // Mini Card Preview
                 Box(
                     modifier = Modifier
-                        .width(218.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .width(170.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(BingoSurface)
-                        .border(1.dp, BingoLime.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
-                        .padding(10.dp)
+                        .border(1.dp, BingoLime.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+                        .padding(8.dp)
                 ) {
                     Column {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 3.dp),
+                                .padding(bottom = 2.dp),
                             horizontalArrangement = Arrangement.SpaceAround
                         ) {
                             listOf("B", "I", "N", "G", "O").forEach { l ->
-                                Text(text = l, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = BingoLime, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                                Text(text = l, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = BingoLime, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                             }
                         }
 
@@ -174,20 +172,20 @@ fun ResultScreen(
                             columns = GridCells.Fixed(5),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(140.dp),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                                .height(105.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             items(sampleCells) { n ->
                                 Box(
                                     modifier = Modifier
                                         .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(5.dp))
+                                        .clip(RoundedCornerShape(4.dp))
                                         .background(BingoLime.copy(alpha = 0.15f))
-                                        .border(0.5.dp, BingoLime.copy(alpha = 0.3f), RoundedCornerShape(5.dp)),
+                                        .border(0.5.dp, BingoLime.copy(alpha = 0.3f), RoundedCornerShape(4.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(text = "$n", fontSize = 10.sp, color = BingoLime, fontWeight = FontWeight.Bold)
+                                    Text(text = "$n", fontSize = 9.sp, color = BingoLime, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -198,20 +196,20 @@ fun ResultScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(17.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(BingoSurface)
-                        .border(1.dp, BingoBorder, RoundedCornerShape(17.dp))
-                        .padding(13.dp)
+                        .border(1.dp, BingoBorder, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 11.dp, vertical = 8.dp)
                 ) {
                     Column {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 6.dp),
+                                .padding(bottom = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = "Final standings", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(text = "Final standings", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             Text(text = "${state.players.size} players", fontSize = 10.sp, color = Color(0xFF777C8B))
                         }
 
@@ -220,9 +218,9 @@ fun ResultScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(43.dp),
+                                    .height(34.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
                                     text = "${index + 1}",
@@ -231,10 +229,10 @@ fun ResultScreen(
                                     color = Color(0xFF737784),
                                     modifier = Modifier.width(12.dp)
                                 )
-                                PlayerAvatar(name = player.name, playerIndex = index, size = 30.dp)
+                                PlayerAvatar(name = player.name, playerIndex = index, size = 26.dp)
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(text = player.name, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                    Text(text = "${player.completedLineCount} lines", fontSize = 10.sp, color = Color(0xFF737784))
+                                    Text(text = "${player.completedLineCount} lines", fontSize = 9.sp, color = Color(0xFF737784))
                                 }
                                 if (isWinner) {
                                     Text(text = "WINNER", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = BingoLime)
@@ -244,25 +242,27 @@ fun ResultScreen(
                     }
                 }
 
-                // Actions
-                Column(
+                // Side-by-Side Compact Actions
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     BingoPrimaryButton(
                         text = "PLAY AGAIN",
                         onClick = onPlayAgain,
-                        icon = Icons.Default.Refresh
+                        icon = Icons.Default.Refresh,
+                        modifier = Modifier.weight(1f)
                     )
 
                     BingoPrimaryButton(
-                        text = "BACK TO HOME",
+                        text = "BACK HOME",
                         onClick = onBackToHome,
-                        variant = BingoButtonVariant.SECONDARY
+                        variant = BingoButtonVariant.SECONDARY,
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }

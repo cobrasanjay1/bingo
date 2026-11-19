@@ -702,10 +702,20 @@ class GameViewModel : ViewModel() {
 
     fun restartGame() {
         stopTimerAndBotJob()
-        if (_uiState.value.gameMode == GameMode.LOCAL_BOTS) {
+        val state = _uiState.value
+        if (state.gameMode == GameMode.LOCAL_BOTS) {
             goToCardSetup()
         } else {
-            backToHome()
+            // Re-use same room code and return to Lobby for another match with the same players
+            _uiState.update {
+                it.copy(
+                    screenState = GameScreenState.LOBBY,
+                    callHistory = emptyList(),
+                    winners = emptyList(),
+                    playerCard = generateCard(),
+                    lockedCard = null
+                )
+            }
         }
     }
 
