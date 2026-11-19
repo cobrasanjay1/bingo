@@ -26,7 +26,7 @@ enum class GameScreenState {
 data class GameUiState(
     val screenState: GameScreenState = GameScreenState.HOME,
     val gameMode: GameMode = GameMode.LOCAL_BOTS,
-    val playerName: String = "",
+    val playerName: String = "Player",
     val botCount: Int = 1,
     val maxPlayers: Int = 4,
     val includeDiagonals: Boolean = true,

@@ -8,7 +8,7 @@ class PreferencesManager(context: Context) {
         context.getSharedPreferences("bingo_prefs", Context.MODE_PRIVATE)
 
     var playerName: String
-        get() = prefs.getString("player_name", "Alex") ?: "Alex"
+        get() = prefs.getString("player_name", "Player") ?: "Player"
         set(value) = prefs.edit().putString("player_name", value).apply()
 
     var serverUrl: String
