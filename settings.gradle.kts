@@ -23,6 +23,11 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Bingo"
-include(":app")
+
+val buildBackendOnly = System.getenv("BUILD_BACKEND_ONLY") == "true"
+
 include(":game-engine")
 include(":backend")
+if (!buildBackendOnly) {
+    include(":app")
+}

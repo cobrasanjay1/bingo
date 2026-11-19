@@ -1,8 +1,9 @@
 # Multi-stage Docker build for Bingo Ktor Backend
-FROM eclipse-temurin:17-jdk AS build
+FROM eclipse-temurin:17-jdk-alpine AS build
 WORKDIR /app
 COPY . .
-RUN ./gradlew :backend:shadowJar --no-daemon -Porg.gradle.java.installations.auto-download=false
+ENV BUILD_BACKEND_ONLY=true
+RUN ./gradlew :backend:shadowJar --no-daemon
 
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
