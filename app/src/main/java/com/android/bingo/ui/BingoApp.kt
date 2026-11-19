@@ -80,7 +80,10 @@ fun BingoApp(
             GameScreenState.LOBBY -> {
                 LobbyScreen(
                     state = uiState,
-                    onBack = viewModel::backToHome,
+                    onBack = {
+                        if (uiState.isHost) viewModel.goToCreateRoom()
+                        else viewModel.goToJoinRoom()
+                    },
                     onGoToCardSetup = viewModel::goToCardSetup,
                     onStartGame = viewModel::startGame,
                     onLeaveRoom = viewModel::backToHome,
