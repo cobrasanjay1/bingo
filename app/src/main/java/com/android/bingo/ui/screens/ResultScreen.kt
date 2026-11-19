@@ -27,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,11 +56,8 @@ fun ResultScreen(
     onPlayAgain: () -> Unit,
     onBackToHome: () -> Unit
 ) {
-    val winnersText = when {
-        state.winners.size == 1 -> "${state.winners.first().name} wins!"
-        state.winners.size > 1 -> "Co-Winners: ${state.winners.joinToString(" & ") { it.name }}"
-        else -> "Game Complete!"
-    }
+    val winnerName = state.winners.firstOrNull()?.name ?: state.players.firstOrNull()?.name ?: "Player"
+    val winnersText = "$winnerName wins 1st Place!"
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -126,7 +122,7 @@ fun ResultScreen(
                     modifier = Modifier.padding(vertical = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    PlayerAvatar(name = state.winners.firstOrNull()?.name ?: state.players.firstOrNull()?.name ?: "", playerIndex = 0, size = 52.dp)
+                    PlayerAvatar(name = winnerName, playerIndex = 0, size = 52.dp)
                     Box(
                         modifier = Modifier
                             .offset(x = 20.dp, y = (-20).dp)
@@ -213,8 +209,16 @@ fun ResultScreen(
                             Text(text = "${state.players.size} players", fontSize = 10.sp, color = Color(0xFF777C8B))
                         }
 
-                        state.players.sortedByDescending { it.completedLineCount }.forEachIndexed { index, player ->
-                            val isWinner = player in state.winners
+                        val rankedPlayers = state.winners + state.players.filter { it !in state.winners }
+                        rankedPlayers.forEachIndexed { index, player ->
+                            val rankText = when (index) {
+                                0 -> "1st PLACE"
+                                1 -> "2nd PLACE"
+                                2 -> "3rd PLACE"
+                                else -> "${index + 1}th PLACE"
+                            }
+                            val isFirst = index == 0
+
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -234,9 +238,12 @@ fun ResultScreen(
                                     Text(text = player.name, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                     Text(text = "${player.completedLineCount} lines", fontSize = 9.sp, color = Color(0xFF737784))
                                 }
-                                if (isWinner) {
-                                    Text(text = "WINNER", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = BingoLime)
-                                }
+                                Text(
+                                    text = rankText,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isFirst) BingoLime else Color(0xFFA58CFF)
+                                )
                             }
                         }
                     }
