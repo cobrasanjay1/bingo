@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.bingo.ui.GameUiState
 import com.android.bingo.ui.components.BingoButtonVariant
-import com.android.bingo.ui.components.BingoField
 import com.android.bingo.ui.components.BingoPrimaryButton
 import com.android.bingo.ui.components.HeroBallGraphic
 import com.android.bingo.ui.theme.BingoBackground
@@ -216,7 +215,7 @@ fun HomeScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = 6.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -241,7 +240,7 @@ fun HomeScreen(
                             append("play?")
                         }
                     },
-                    fontSize = 34.sp,
+                    fontSize = 32.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-1.2).sp,
                     color = Color.White
@@ -253,38 +252,39 @@ fun HomeScreen(
                     color = BingoMuted,
                     textAlign = TextAlign.Center,
                     lineHeight = 18.sp,
-                    modifier = Modifier.padding(top = 8.dp)
+                    modifier = Modifier.padding(top = 6.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Actions Block
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                BingoField(
-                    label = "PLAYER NAME",
-                    value = state.playerName,
-                    onValueChange = onPlayerNameChange,
-                    placeholder = "Enter your name"
-                )
+                // Side-by-side CREATE ROOM | JOIN ROOM
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    BingoPrimaryButton(
+                        text = "CREATE ROOM",
+                        onClick = onGoToCreateRoom,
+                        icon = Icons.Default.Star,
+                        modifier = Modifier.weight(1f)
+                    )
 
-                BingoPrimaryButton(
-                    text = "CREATE ROOM",
-                    onClick = onGoToCreateRoom,
-                    icon = Icons.Default.Star
-                )
+                    BingoPrimaryButton(
+                        text = "JOIN ROOM",
+                        onClick = onGoToJoinRoom,
+                        variant = BingoButtonVariant.SECONDARY,
+                        icon = Icons.AutoMirrored.Filled.ArrowForward,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
 
-                BingoPrimaryButton(
-                    text = "JOIN ROOM",
-                    onClick = onGoToJoinRoom,
-                    variant = BingoButtonVariant.SECONDARY,
-                    icon = Icons.AutoMirrored.Filled.ArrowForward
-                )
-
-                // Play nearby over Bluetooth / Wi-Fi Direct: no internet needed
+                // PLAY NEARBY (NO INTERNET)
                 BingoPrimaryButton(
                     text = "PLAY NEARBY (NO INTERNET)",
                     onClick = onPlayNearby,
@@ -292,7 +292,7 @@ fun HomeScreen(
                     icon = Icons.Default.Person
                 )
 
-                // Play Local (Bot) option card
+                // VS BOTS Card
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -322,16 +322,16 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.width(10.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "PLAY LOCAL (${state.botCount} ${if (state.botCount == 1) "BOT" else "BOTS"})", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, color = Color.White)
-                        Text(text = "Quick match against Bingo Bots", fontSize = 10.sp, color = Color(0xFF898D9B))
+                        Text(text = "VS BOTS", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, color = Color.White)
+                        Text(text = "Quick match against Bingo Bot", fontSize = 10.sp, color = Color(0xFF898D9B))
                     }
 
                     Box(
                         modifier = Modifier
                             .background(BingoPurple.copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text(text = "${state.botCount} BOT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB9AAFF))
+                        Text(text = "BOT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB9AAFF))
                     }
 
                     Spacer(modifier = Modifier.width(6.dp))
