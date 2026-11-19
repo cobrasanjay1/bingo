@@ -77,8 +77,28 @@ object GameService {
                 throw IllegalArgumentException("Room code '$code' not found.")
             }
             val roomId = roomRs.getString("id")
-            val status = roomRs.getString("status")
-            if (status != "LOBBY") {
+            var status = roomRs.getString("status")
+
+            if (status == "FINISHED") {
+                // Re-open finished room for another match with the same room code!
+                val resetRoomStmt = conn.prepareStatement(
+                    "UPDATE rooms SET status = 'LOBBY', current_turn_player_id = NULL, turn_deadline = NULL, winners_json = '[]' WHERE id = ?"
+                )
+                resetRoomStmt.setString(1, roomId)
+                resetRoomStmt.executeUpdate()
+
+                val delCallsStmt = conn.prepareStatement("DELETE FROM calls WHERE room_id = ?")
+                delCallsStmt.setString(1, roomId)
+                delCallsStmt.executeUpdate()
+
+                val resetPlayersStmt = conn.prepareStatement(
+                    "UPDATE players SET card_locked = FALSE, marked_numbers = '[]', completed_lines = '[]' WHERE room_id = ?"
+                )
+                resetPlayersStmt.setString(1, roomId)
+                resetPlayersStmt.executeUpdate()
+
+                status = "LOBBY"
+            } else if (status != "LOBBY") {
                 throw IllegalStateException("Cannot join room in '$status' state.")
             }
 
@@ -89,27 +109,43 @@ object GameService {
             countRs.next()
             val playerCount = countRs.getInt(1)
             val lastJoinOrder = countRs.getInt(2)
-            if (playerCount >= maxPlayers) {
-                throw IllegalStateException("Room is full (max $maxPlayers players).")
+
+            // Check if player with same name is already in room
+            val existingPlayerStmt = conn.prepareStatement("SELECT id FROM players WHERE room_id = ? AND display_name = ?")
+            existingPlayerStmt.setString(1, roomId)
+            existingPlayerStmt.setString(2, displayName)
+            val existingPlayerRs = existingPlayerStmt.executeQuery()
+
+            val playerId = if (existingPlayerRs.next()) {
+                val existingId = existingPlayerRs.getString("id")
+                val updateStmt = conn.prepareStatement("UPDATE players SET status = 'CONNECTED', updated_at = ? WHERE id = ?")
+                updateStmt.setTimestamp(1, Timestamp(System.currentTimeMillis()))
+                updateStmt.setString(2, existingId)
+                updateStmt.executeUpdate()
+                existingId
+            } else {
+                if (playerCount >= maxPlayers) {
+                    throw IllegalStateException("Room is full (max $maxPlayers players).")
+                }
+                val newId = UUID.randomUUID().toString()
+                val now = Timestamp(System.currentTimeMillis())
+
+                val playerStmt = conn.prepareStatement(
+                    """
+                    INSERT INTO players (id, room_id, display_name, session_user_id, join_order, status, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, 'CONNECTED', ?, ?)
+                    """.trimIndent()
+                )
+                playerStmt.setString(1, newId)
+                playerStmt.setString(2, roomId)
+                playerStmt.setString(3, displayName)
+                playerStmt.setString(4, newId)
+                playerStmt.setInt(5, lastJoinOrder + 1)
+                playerStmt.setTimestamp(6, now)
+                playerStmt.setTimestamp(7, now)
+                playerStmt.executeUpdate()
+                newId
             }
-
-            val playerId = UUID.randomUUID().toString()
-            val now = Timestamp(System.currentTimeMillis())
-
-            val playerStmt = conn.prepareStatement(
-                """
-                INSERT INTO players (id, room_id, display_name, session_user_id, join_order, status, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, 'CONNECTED', ?, ?)
-                """.trimIndent()
-            )
-            playerStmt.setString(1, playerId)
-            playerStmt.setString(2, roomId)
-            playerStmt.setString(3, displayName)
-            playerStmt.setString(4, playerId)
-            playerStmt.setInt(5, lastJoinOrder + 1)
-            playerStmt.setTimestamp(6, now)
-            playerStmt.setTimestamp(7, now)
-            playerStmt.executeUpdate()
 
             playerId
         }
