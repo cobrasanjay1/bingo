@@ -1,6 +1,7 @@
 package com.android.bingo.backend.routes
 
 import com.android.bingo.backend.models.HealthResponse
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -12,6 +13,6 @@ fun Route.healthRoutes() {
         call.respond(HealthResponse())
     }
     head("/health") {
-        call.respond(HealthResponse())
+        call.respond(HttpStatusCode.OK)
     }
 }
