@@ -121,7 +121,7 @@ fun ResultScreen(
                     modifier = Modifier.padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    PlayerAvatar(playerIndex = 0, size = 76.dp)
+                    PlayerAvatar(name = state.winners.firstOrNull()?.name ?: state.players.firstOrNull()?.name ?: "", playerIndex = 0, size = 76.dp)
                     Box(
                         modifier = Modifier
                             .offset(x = 28.dp, y = (-28).dp)
@@ -224,7 +224,7 @@ fun ResultScreen(
                                     color = Color(0xFF737784),
                                     modifier = Modifier.width(12.dp)
                                 )
-                                PlayerAvatar(playerIndex = index, size = 30.dp)
+                                PlayerAvatar(name = player.name, playerIndex = index, size = 30.dp)
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(text = player.name, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                     Text(text = "${player.completedLineCount} lines", fontSize = 10.sp, color = Color(0xFF737784))

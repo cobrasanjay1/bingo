@@ -216,7 +216,7 @@ fun LobbyScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                PlayerAvatar(playerIndex = index, size = 42.dp)
+                                PlayerAvatar(name = player.name, playerIndex = index, size = 42.dp)
                                 Spacer(modifier = Modifier.width(12.dp))
 
                                 Column(modifier = Modifier.weight(1f)) {

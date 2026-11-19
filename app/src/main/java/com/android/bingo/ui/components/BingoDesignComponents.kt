@@ -301,11 +301,11 @@ fun getInitials(name: String): String {
     if (trimmed.isEmpty()) return "?"
     val parts = trimmed.split("\\s+".toRegex()).filter { it.isNotEmpty() }
     return when {
-        parts.size >= 2 -> "${parts[0].first().uppercaseChar()}${parts[1].first().uppercaseChar()}"
+        parts.size >= 2 -> "${parts[0].first()}${parts[1].first()}"
         parts.size == 1 -> {
             val word = parts[0]
-            if (word.length >= 2) "${word[0].uppercaseChar()}${word[1].uppercaseChar()}"
-            else word.uppercase()
+            if (word.length >= 2) "${word[0]}${word[1]}"
+            else word
         }
         else -> "?"
     }

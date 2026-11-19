@@ -17,6 +17,7 @@ import com.android.bingo.ui.screens.LobbyScreen
 import com.android.bingo.ui.screens.NearbyScreen
 import com.android.bingo.ui.screens.ResultScreen
 import com.android.bingo.ui.screens.SettingsScreen
+import com.android.bingo.ui.theme.BingoTheme
 
 @Composable
 fun BingoApp(
@@ -33,100 +34,102 @@ fun BingoApp(
         }
     }
 
-    when (uiState.screenState) {
-        GameScreenState.HOME -> {
-            HomeScreen(
-                state = uiState,
-                onPlayerNameChange = viewModel::updatePlayerName,
-                onBotCountChange = viewModel::updateBotCount,
-                onGoToCreateRoom = viewModel::goToCreateRoom,
-                onGoToJoinRoom = viewModel::goToJoinRoom,
-                onGoToSettings = viewModel::goToSettings,
-                onPlayLocal = {
-                    viewModel.selectGameMode(GameMode.LOCAL_BOTS)
-                    viewModel.goToCardSetup()
-                },
-                onPlayNearby = viewModel::goToNearby
-            )
-        }
-        GameScreenState.CREATE_ROOM -> {
-            CreateRoomScreen(
-                state = uiState,
-                onBack = viewModel::backToHome,
-                onMaxPlayersChange = viewModel::updateMaxPlayers,
-                onToggleDiagonals = viewModel::toggleDiagonals,
-                onToggleSimultaneousWinners = viewModel::toggleSimultaneousWinners,
-                onTurnDurationChange = viewModel::updateTurnDuration,
-                onCreateRoom = viewModel::createOnlineRoom
-            )
-        }
-        GameScreenState.JOIN_ROOM -> {
-            JoinRoomScreen(
-                state = uiState,
-                onBack = viewModel::backToHome,
-                onJoinCodeChange = viewModel::updateJoinCodeInput,
-                onPlayerNameChange = viewModel::updatePlayerName,
-                onJoinRoom = viewModel::joinOnlineRoom
-            )
-        }
-        GameScreenState.LOBBY -> {
-            LobbyScreen(
-                state = uiState,
-                onBack = viewModel::backToHome,
-                onGoToCardSetup = viewModel::goToCardSetup,
-                onStartGame = viewModel::startGame,
-                onLeaveRoom = viewModel::backToHome,
-                onDismissError = viewModel::dismissError
-            )
-        }
-        GameScreenState.CARD_SETUP -> {
-            CardSetupScreen(
-                card = uiState.playerCard,
-                onBack = {
-                    if (uiState.gameMode == GameMode.LOCAL_BOTS) viewModel.backToHome()
-                    else viewModel.backToHome()
-                },
-                onShuffle = viewModel::shuffleCard,
-                onSwapCells = viewModel::swapCardCells,
-                onLockCard = viewModel::startGame,
-                isLocal = uiState.gameMode == GameMode.LOCAL_BOTS
-            )
-        }
-        GameScreenState.PLAYING -> {
-            GameScreen(
-                state = uiState,
-                onCallNumber = viewModel::callNumber,
-                onLeave = viewModel::backToHome,
-                onDismissError = viewModel::dismissError
-            )
-        }
-        GameScreenState.FINISHED -> {
-            ResultScreen(
-                state = uiState,
-                onPlayAgain = viewModel::restartGame,
-                onBackToHome = viewModel::backToHome
-            )
-        }
-        GameScreenState.NEARBY -> {
-            NearbyScreen(
-                state = uiState,
-                onBack = viewModel::backToHome,
-                onPlayerNameChange = viewModel::updatePlayerName,
-                onHost = viewModel::hostNearbyRoom,
-                onSearch = viewModel::searchNearbyGames,
-                onJoin = viewModel::joinNearbyHost,
-                onDismissError = viewModel::dismissError
-            )
-        }
-        GameScreenState.SETTINGS -> {
-            SettingsScreen(
-                state = uiState,
-                onBack = viewModel::backToHome,
-                onPlayerNameChange = viewModel::updatePlayerName,
-                onToggleSound = viewModel::toggleSound,
-                onToggleHaptics = viewModel::toggleHaptics,
-                onThemeChange = viewModel::updateTheme
-            )
+    BingoTheme(themeName = uiState.currentTheme) {
+        when (uiState.screenState) {
+            GameScreenState.HOME -> {
+                HomeScreen(
+                    state = uiState,
+                    onPlayerNameChange = viewModel::updatePlayerName,
+                    onBotCountChange = viewModel::updateBotCount,
+                    onGoToCreateRoom = viewModel::goToCreateRoom,
+                    onGoToJoinRoom = viewModel::goToJoinRoom,
+                    onGoToSettings = viewModel::goToSettings,
+                    onPlayLocal = {
+                        viewModel.selectGameMode(GameMode.LOCAL_BOTS)
+                        viewModel.goToCardSetup()
+                    },
+                    onPlayNearby = viewModel::goToNearby
+                )
+            }
+            GameScreenState.CREATE_ROOM -> {
+                CreateRoomScreen(
+                    state = uiState,
+                    onBack = viewModel::backToHome,
+                    onMaxPlayersChange = viewModel::updateMaxPlayers,
+                    onToggleDiagonals = viewModel::toggleDiagonals,
+                    onToggleSimultaneousWinners = viewModel::toggleSimultaneousWinners,
+                    onTurnDurationChange = viewModel::updateTurnDuration,
+                    onCreateRoom = viewModel::createOnlineRoom
+                )
+            }
+            GameScreenState.JOIN_ROOM -> {
+                JoinRoomScreen(
+                    state = uiState,
+                    onBack = viewModel::backToHome,
+                    onJoinCodeChange = viewModel::updateJoinCodeInput,
+                    onPlayerNameChange = viewModel::updatePlayerName,
+                    onJoinRoom = viewModel::joinOnlineRoom
+                )
+            }
+            GameScreenState.LOBBY -> {
+                LobbyScreen(
+                    state = uiState,
+                    onBack = viewModel::backToHome,
+                    onGoToCardSetup = viewModel::goToCardSetup,
+                    onStartGame = viewModel::startGame,
+                    onLeaveRoom = viewModel::backToHome,
+                    onDismissError = viewModel::dismissError
+                )
+            }
+            GameScreenState.CARD_SETUP -> {
+                CardSetupScreen(
+                    card = uiState.playerCard,
+                    onBack = {
+                        if (uiState.gameMode == GameMode.LOCAL_BOTS) viewModel.backToHome()
+                        else viewModel.backToHome()
+                    },
+                    onShuffle = viewModel::shuffleCard,
+                    onSwapCells = viewModel::swapCardCells,
+                    onLockCard = viewModel::startGame,
+                    isLocal = uiState.gameMode == GameMode.LOCAL_BOTS
+                )
+            }
+            GameScreenState.PLAYING -> {
+                GameScreen(
+                    state = uiState,
+                    onCallNumber = viewModel::callNumber,
+                    onLeave = viewModel::backToHome,
+                    onDismissError = viewModel::dismissError
+                )
+            }
+            GameScreenState.FINISHED -> {
+                ResultScreen(
+                    state = uiState,
+                    onPlayAgain = viewModel::restartGame,
+                    onBackToHome = viewModel::backToHome
+                )
+            }
+            GameScreenState.NEARBY -> {
+                NearbyScreen(
+                    state = uiState,
+                    onBack = viewModel::backToHome,
+                    onPlayerNameChange = viewModel::updatePlayerName,
+                    onHost = viewModel::hostNearbyRoom,
+                    onSearch = viewModel::searchNearbyGames,
+                    onJoin = viewModel::joinNearbyHost,
+                    onDismissError = viewModel::dismissError
+                )
+            }
+            GameScreenState.SETTINGS -> {
+                SettingsScreen(
+                    state = uiState,
+                    onBack = viewModel::backToHome,
+                    onPlayerNameChange = viewModel::updatePlayerName,
+                    onToggleSound = viewModel::toggleSound,
+                    onToggleHaptics = viewModel::toggleHaptics,
+                    onThemeChange = viewModel::updateTheme
+                )
+            }
         }
     }
 }

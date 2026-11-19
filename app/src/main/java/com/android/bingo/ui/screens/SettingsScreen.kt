@@ -90,7 +90,7 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        PlayerAvatar(playerIndex = 0, size = 64.dp)
+                        PlayerAvatar(name = state.playerName, playerIndex = 0, size = 64.dp)
                         Spacer(modifier = Modifier.width(13.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
