@@ -5,10 +5,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.bingo.ui.screens.CardSetupScreen
+import com.android.bingo.ui.screens.CreateRoomScreen
 import com.android.bingo.ui.screens.GameScreen
 import com.android.bingo.ui.screens.HomeScreen
+import com.android.bingo.ui.screens.JoinRoomScreen
 import com.android.bingo.ui.screens.LobbyScreen
 import com.android.bingo.ui.screens.ResultScreen
+import com.android.bingo.ui.screens.SettingsScreen
 
 @Composable
 fun BingoApp(
@@ -21,29 +24,54 @@ fun BingoApp(
             HomeScreen(
                 state = uiState,
                 onPlayerNameChange = viewModel::updatePlayerName,
-                onBotCountChange = viewModel::updateBotCount,
+                onGoToCreateRoom = viewModel::goToCreateRoom,
+                onGoToJoinRoom = viewModel::goToJoinRoom,
+                onGoToSettings = viewModel::goToSettings,
+                onPlayLocal = {
+                    viewModel.selectGameMode(GameMode.LOCAL_BOTS)
+                    viewModel.goToCardSetup()
+                }
+            )
+        }
+        GameScreenState.CREATE_ROOM -> {
+            CreateRoomScreen(
+                state = uiState,
+                onBack = viewModel::backToHome,
+                onMaxPlayersChange = viewModel::updateMaxPlayers,
                 onToggleDiagonals = viewModel::toggleDiagonals,
-                onSelectGameMode = viewModel::selectGameMode,
+                onToggleSimultaneousWinners = viewModel::toggleSimultaneousWinners,
+                onTurnDurationChange = viewModel::updateTurnDuration,
+                onCreateRoom = viewModel::createOnlineRoom
+            )
+        }
+        GameScreenState.JOIN_ROOM -> {
+            JoinRoomScreen(
+                state = uiState,
+                onBack = viewModel::backToHome,
                 onJoinCodeChange = viewModel::updateJoinCodeInput,
-                onServerUrlChange = viewModel::updateServerUrl,
-                onStartLocalGame = viewModel::goToCardSetup,
-                onCreateOnlineRoom = viewModel::createOnlineRoom,
-                onJoinOnlineRoom = viewModel::joinOnlineRoom
+                onPlayerNameChange = viewModel::updatePlayerName,
+                onJoinRoom = viewModel::joinOnlineRoom
             )
         }
         GameScreenState.LOBBY -> {
             LobbyScreen(
                 state = uiState,
+                onBack = viewModel::backToHome,
                 onGoToCardSetup = viewModel::goToCardSetup,
                 onStartGame = viewModel::startGame,
-                onLeaveLobby = viewModel::backToHome
+                onLeaveRoom = viewModel::backToHome
             )
         }
         GameScreenState.CARD_SETUP -> {
             CardSetupScreen(
                 card = uiState.playerCard,
+                onBack = {
+                    if (uiState.gameMode == GameMode.LOCAL_BOTS) viewModel.backToHome()
+                    else viewModel.backToHome()
+                },
                 onShuffle = viewModel::shuffleCard,
-                onLockCard = viewModel::startGame
+                onLockCard = viewModel::startGame,
+                isLocal = uiState.gameMode == GameMode.LOCAL_BOTS
             )
         }
         GameScreenState.PLAYING -> {
@@ -55,8 +83,18 @@ fun BingoApp(
         GameScreenState.FINISHED -> {
             ResultScreen(
                 state = uiState,
-                onRematch = viewModel::restartGame,
+                onPlayAgain = viewModel::restartGame,
                 onBackToHome = viewModel::backToHome
+            )
+        }
+        GameScreenState.SETTINGS -> {
+            SettingsScreen(
+                state = uiState,
+                onBack = viewModel::backToHome,
+                onPlayerNameChange = viewModel::updatePlayerName,
+                onToggleSound = viewModel::toggleSound,
+                onToggleHaptics = viewModel::toggleHaptics,
+                onThemeChange = viewModel::updateTheme
             )
         }
     }

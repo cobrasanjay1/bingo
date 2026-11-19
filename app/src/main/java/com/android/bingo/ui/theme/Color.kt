@@ -2,10 +2,13 @@ package com.android.bingo.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
-
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+val BingoBackground = Color(0xFF101116)
+val BingoDarkBg = Color(0xFF08090C)
+val BingoSurface = Color(0xFF1A1C24)
+val BingoElevated = Color(0xFF242733)
+val BingoLime = Color(0xFFA6F000)
+val BingoPurple = Color(0xFF7657FF)
+val BingoSuccess = Color(0xFF36D399)
+val BingoDanger = Color(0xFFFF5B6E)
+val BingoMuted = Color(0xFF989CAB)
+val BingoBorder = Color(0x1AFFFFFF)

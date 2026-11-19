@@ -11,18 +11,24 @@ enum class GameMode {
 
 enum class GameScreenState {
     HOME,
+    CREATE_ROOM,
+    JOIN_ROOM,
     LOBBY,
     CARD_SETUP,
     PLAYING,
-    FINISHED
+    FINISHED,
+    SETTINGS
 }
 
 data class GameUiState(
     val screenState: GameScreenState = GameScreenState.HOME,
     val gameMode: GameMode = GameMode.LOCAL_BOTS,
-    val playerName: String = "Player 1",
+    val playerName: String = "Alex",
     val botCount: Int = 3,
+    val maxPlayers: Int = 4,
     val includeDiagonals: Boolean = true,
+    val simultaneousWinners: Boolean = true,
+    val turnDurationSeconds: Int = 30,
     val playerCard: Card = generateCard(),
     val players: List<LocalPlayer> = emptyList(),
     val currentTurnIndex: Int = 0,
@@ -37,7 +43,12 @@ data class GameUiState(
     val isHost: Boolean = false,
     val joinRoomInput: String = "",
     val isLoading: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+
+    // Settings
+    val soundEnabled: Boolean = true,
+    val hapticsEnabled: Boolean = true,
+    val currentTheme: String = "Midnight"
 ) {
     val currentPlayer: LocalPlayer?
         get() = players.getOrNull(currentTurnIndex)

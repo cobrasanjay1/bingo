@@ -47,6 +47,42 @@ class GameViewModel : ViewModel() {
         _uiState.update { it.copy(gameMode = mode, errorMessage = null) }
     }
 
+    fun goToCreateRoom() {
+        _uiState.update { it.copy(screenState = GameScreenState.CREATE_ROOM, gameMode = GameMode.ONLINE_MULTIPLAYER) }
+    }
+
+    fun goToJoinRoom() {
+        _uiState.update { it.copy(screenState = GameScreenState.JOIN_ROOM, gameMode = GameMode.ONLINE_MULTIPLAYER) }
+    }
+
+    fun goToSettings() {
+        _uiState.update { it.copy(screenState = GameScreenState.SETTINGS) }
+    }
+
+    fun updateMaxPlayers(max: Int) {
+        _uiState.update { it.copy(maxPlayers = max.coerceIn(2, 5)) }
+    }
+
+    fun toggleSimultaneousWinners(enabled: Boolean) {
+        _uiState.update { it.copy(simultaneousWinners = enabled) }
+    }
+
+    fun updateTurnDuration(seconds: Int) {
+        _uiState.update { it.copy(turnDurationSeconds = seconds.coerceIn(15, 60)) }
+    }
+
+    fun toggleSound(enabled: Boolean) {
+        _uiState.update { it.copy(soundEnabled = enabled) }
+    }
+
+    fun toggleHaptics(enabled: Boolean) {
+        _uiState.update { it.copy(hapticsEnabled = enabled) }
+    }
+
+    fun updateTheme(theme: String) {
+        _uiState.update { it.copy(currentTheme = theme) }
+    }
+
     fun updateJoinCodeInput(code: String) {
         _uiState.update { it.copy(joinRoomInput = code.uppercase().take(5)) }
     }

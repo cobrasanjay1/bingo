@@ -1,155 +1,258 @@
 package com.android.bingo.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.bingo.ui.GameUiState
+import com.android.bingo.ui.components.BingoButtonVariant
+import com.android.bingo.ui.components.BingoPrimaryButton
+import com.android.bingo.ui.components.PlayerAvatar
+import com.android.bingo.ui.components.WordProgressDisplay
+import com.android.bingo.ui.theme.BingoBackground
+import com.android.bingo.ui.theme.BingoBorder
+import com.android.bingo.ui.theme.BingoLime
+import com.android.bingo.ui.theme.BingoMuted
+import com.android.bingo.ui.theme.BingoPurple
+import com.android.bingo.ui.theme.BingoSurface
 
 @Composable
 fun ResultScreen(
     state: GameUiState,
-    onRematch: () -> Unit,
+    onPlayAgain: () -> Unit,
     onBackToHome: () -> Unit
 ) {
     val winnersText = when {
-        state.winners.size == 1 -> "WINNER: ${state.winners.first().name}"
-        state.winners.size > 1 -> "CO-WINNERS: ${state.winners.joinToString(", ") { it.name }}"
-        else -> "GAME OVER"
+        state.winners.size == 1 -> "${state.winners.first().name} wins!"
+        state.winners.size > 1 -> "${state.winners.first().name} & co-winners win!"
+        else -> "Game Complete!"
     }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = BingoBackground
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(top = 24.dp)
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Confetti elements
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 40.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                Text(
-                    text = "B I N G O !",
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = winnersText,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.secondary
-                )
+                listOf(BingoLime, BingoPurple, Color(0xFFFF7E55), BingoLime, BingoPurple).forEachIndexed { i, color ->
+                    Box(
+                        modifier = Modifier
+                            .offset(y = (i * 12).dp)
+                            .size(width = 6.dp, height = 14.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(color)
+                    )
+                }
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Text(
+                    text = "WE HAVE A WINNER!",
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = BingoLime,
+                    letterSpacing = 2.sp
+                )
+
+                Text(
+                    text = "BINGO!",
+                    fontSize = 55.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = BingoLime,
+                    letterSpacing = 3.sp
+                )
+
+                Text(
+                    text = "Five lines. One brilliant game.",
+                    fontSize = 11.sp,
+                    color = BingoMuted
+                )
+
+                // Winner Stack Avatar + Crown
+                Box(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Final Results",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    PlayerAvatar(playerIndex = 0, size = 76.dp)
+                    Box(
+                        modifier = Modifier
+                            .offset(x = 28.dp, y = (-28).dp)
+                            .size(24.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        items(state.players.sortedByDescending { it.completedLineCount }) { player ->
-                            val isWinner = player in state.winners
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (isWinner)
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surface
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column {
-                                        Text(
-                                            text = player.name + if (isWinner) " (Winner!)" else "",
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isWinner)
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "${player.completedLineCount} lines completed",
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
+                        Icon(imageVector = Icons.Default.Star, contentDescription = null, tint = BingoLime, modifier = Modifier.size(22.dp))
+                    }
+                }
 
-                                    Text(
-                                        text = player.bingoLetters.ifEmpty { "-" },
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                Text(
+                    text = winnersText,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+
+                WordProgressDisplay(completedLineCount = 5)
+
+                // Mini Card Preview
+                Box(
+                    modifier = Modifier
+                        .width(218.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(BingoSurface)
+                        .border(1.dp, BingoLime.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
+                        .padding(10.dp)
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 3.dp),
+                            horizontalArrangement = Arrangement.SpaceAround
+                        ) {
+                            listOf("B", "I", "N", "G", "O").forEach { l ->
+                                Text(text = l, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = BingoLime, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                            }
+                        }
+
+                        val sampleCells = (1..25).toList()
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(5),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(140.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            items(sampleCells) { n ->
+                                Box(
+                                    modifier = Modifier
+                                        .aspectRatio(1f)
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(BingoLime.copy(alpha = 0.15f))
+                                        .border(0.5.dp, BingoLime.copy(alpha = 0.3f), RoundedCornerShape(5.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(text = "$n", fontSize = 7.sp, color = BingoLime, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onBackToHome,
+                // Standings
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(17.dp))
+                        .background(BingoSurface)
+                        .border(1.dp, BingoBorder, RoundedCornerShape(17.dp))
+                        .padding(13.dp)
                 ) {
-                    Text(text = "Home", fontSize = 16.sp)
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = "Final standings", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(text = "${state.players.size} players", fontSize = 10.sp, color = Color(0xFF777C8B))
+                        }
+
+                        state.players.sortedByDescending { it.completedLineCount }.forEachIndexed { index, player ->
+                            val isWinner = player in state.winners
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(43.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Text(
+                                    text = "${index + 1}",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF737784),
+                                    modifier = Modifier.width(12.dp)
+                                )
+                                PlayerAvatar(playerIndex = index, size = 30.dp)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = player.name, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text(text = "${player.completedLineCount} lines", fontSize = 7.sp, color = Color(0xFF737784))
+                                }
+                                if (isWinner || index == 0) {
+                                    Text(text = "WINNER", fontSize = 7.sp, fontWeight = FontWeight.ExtraBold, color = BingoLime)
+                                }
+                            }
+                        }
+                    }
                 }
 
-                Button(
-                    onClick = onRematch,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp)
+                // Actions
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(text = "Rematch", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    BingoPrimaryButton(
+                        text = "PLAY AGAIN",
+                        onClick = onPlayAgain,
+                        icon = Icons.Default.Refresh
+                    )
+
+                    BingoPrimaryButton(
+                        text = "BACK TO HOME",
+                        onClick = onBackToHome,
+                        variant = BingoButtonVariant.SECONDARY
+                    )
                 }
             }
         }

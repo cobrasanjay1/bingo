@@ -1,7 +1,6 @@
 package com.android.bingo.ui.screens
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,377 +21,435 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.bingo.engine.LineId
-import com.android.bingo.engine.LineType
 import com.android.bingo.engine.allLines
+import com.android.bingo.ui.GameMode
 import com.android.bingo.ui.GameUiState
+import com.android.bingo.ui.components.BingoPrimaryButton
+import com.android.bingo.ui.components.PlayerAvatar
+import com.android.bingo.ui.components.WordProgressDisplay
+import com.android.bingo.ui.theme.BingoBackground
+import com.android.bingo.ui.theme.BingoBorder
+import com.android.bingo.ui.theme.BingoElevated
+import com.android.bingo.ui.theme.BingoLime
+import com.android.bingo.ui.theme.BingoMuted
+import com.android.bingo.ui.theme.BingoPurple
+import com.android.bingo.ui.theme.BingoSuccess
+import com.android.bingo.ui.theme.BingoSurface
 
 @Composable
 fun GameScreen(
     state: GameUiState,
     onCallNumber: (Int) -> Unit
 ) {
-    val humanPlayer = state.players.firstOrNull { !it.isBot }
-    val botPlayers = state.players.filter { it.isBot }
+    val humanPlayer = state.players.firstOrNull { !it.isBot } ?: state.players.firstOrNull { it.id == state.myPlayerId }
+    val opponents = state.players.filter { it.id != humanPlayer?.id }
     val currentPlayer = state.currentPlayer
+    var selectedNumberToCall by remember { mutableStateOf<Int?>(null) }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = BingoBackground
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Turn Header & Timer
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (state.isHumanTurn)
-                        MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceVariant
-                )
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Game Top Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .padding(horizontal = 15.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                Column {
                     Text(
-                        text = if (state.isHumanTurn) "YOUR TURN! Pick a number"
-                        else "${currentPlayer?.name ?: "Opponent"}'s turn...",
-                        fontSize = 18.sp,
+                        text = if (state.gameMode == GameMode.LOCAL_BOTS) "MODE" else "ROOM",
+                        fontSize = 7.sp,
+                        color = Color(0xFF666B78),
+                        letterSpacing = 1.sp
+                    )
+                    Text(
+                        text = if (state.gameMode == GameMode.LOCAL_BOTS) "LOCAL" else state.roomCode.ifEmpty { "K7M2Q" },
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (state.isHumanTurn)
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Color.White,
+                        letterSpacing = 1.sp
                     )
+                }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Time remaining: ${state.turnSecondsRemaining}s",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    LinearProgressIndicator(
-                        progress = { state.turnSecondsRemaining / 30f },
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp),
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(BingoSuccess)
                     )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (state.gameMode == GameMode.LOCAL_BOTS) "OFFLINE" else "LIVE",
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = BingoSuccess
+                    )
+                }
+
+                IconButton(onClick = {}, modifier = Modifier.size(35.dp)) {
+                    Icon(imageVector = Icons.Default.MoreVert, contentDescription = null, tint = Color.White)
                 }
             }
 
-            // B-I-N-G-O Progress Display
-            BingoHeader(completedLineCount = humanPlayer?.completedLineCount ?: 0)
-
-            // Player 5x5 Card Grid
-            if (humanPlayer != null) {
-                Text(
-                    text = "${humanPlayer.name}'s Card",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                PlayerCardGrid(
-                    cardCells = humanPlayer.card.cells,
-                    markedNumbers = humanPlayer.markedNumbers,
-                    completedLines = humanPlayer.completedLines,
-                    includeDiagonals = state.includeDiagonals
-                )
-            }
-
-            // Number Selector Grid (1 to 25)
-            Text(
-                text = "Call a Number (1 - 25)",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-
-            NumberSelectorGrid(
-                callHistory = state.callHistory,
-                isHumanTurn = state.isHumanTurn,
-                onCallNumber = onCallNumber
-            )
-
-            // Opponents Progress List
-            if (botPlayers.isNotEmpty()) {
-                Text(
-                    text = "Opponents Progress",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
+            // Turn Banner
+            val isMyTurn = state.isHumanTurn
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(66.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            if (isMyTurn) listOf(BingoLime.copy(alpha = 0.14f), BingoLime.copy(alpha = 0.025f))
+                            else listOf(BingoPurple.copy(alpha = 0.16f), BingoPurple.copy(alpha = 0.02f))
+                        )
+                    )
+                    .border(
+                        1.dp,
+                        if (isMyTurn) BingoLime.copy(alpha = 0.14f) else BingoPurple.copy(alpha = 0.18f)
+                    )
+                    .padding(horizontal = 17.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    botPlayers.forEach { bot ->
-                        Card(
-                            modifier = Modifier.weight(1f),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                    PlayerAvatar(playerIndex = state.currentTurnIndex, size = 34.dp, showOnlineDot = false)
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isMyTurn) "YOUR TURN" else "${currentPlayer?.name?.uppercase() ?: "OPPONENT"}'S TURN",
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isMyTurn) BingoLime else Color(0xFFA58CFF),
+                            letterSpacing = 1.sp
+                        )
+                        Text(
+                            text = if (isMyTurn) "Pick a number to call" else "${currentPlayer?.name ?: "Opponent"} is thinking...",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+
+                    // Timer ring
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(BingoSurface)
+                            .border(1.5.dp, if (isMyTurn) BingoLime else BingoPurple, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${state.turnSecondsRemaining}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            // Main Content Area
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(15.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Progress Head
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(text = "YOUR PROGRESS", fontSize = 7.sp, color = Color(0xFF686D79), letterSpacing = 1.sp)
+                        Text(text = "${humanPlayer?.completedLineCount ?: 0} of 5 lines", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                    WordProgressDisplay(completedLineCount = humanPlayer?.completedLineCount ?: 0)
+                }
+
+                // 5x5 Card Grid
+                if (humanPlayer != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(BingoSurface)
+                            .border(1.dp, BingoBorder, RoundedCornerShape(18.dp))
+                            .padding(12.dp)
+                    ) {
+                        Column {
+                            // Labels B I N G O
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 5.dp),
+                                horizontalArrangement = Arrangement.SpaceAround
                             ) {
-                                Text(
-                                    text = bot.name,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = bot.bingoLetters.ifEmpty { "-" },
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = "${bot.completedLineCount} lines",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                listOf("B", "I", "N", "G", "O").forEach { l ->
+                                    Text(
+                                        text = l,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = BingoLime,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+
+                            val allPatterns = allLines(state.includeDiagonals)
+                            val completedCellIndices = humanPlayer.completedLines.flatMap { lineId ->
+                                allPatterns.find { it.id == lineId }?.cellIndices ?: emptyList()
+                            }.toSet()
+
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(5),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(1f),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                gridItemsIndexed(humanPlayer.card.cells) { index, num ->
+                                    val isMarked = num in humanPlayer.markedNumbers
+                                    val isLineCell = index in completedCellIndices
+
+                                    Box(
+                                        modifier = Modifier
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(
+                                                when {
+                                                    isLineCell -> BingoLime.copy(alpha = 0.12f)
+                                                    isMarked -> Color(0xFF1A1C23)
+                                                    else -> Color(0xFF282B35)
+                                                }
+                                            )
+                                            .border(
+                                                width = if (isLineCell) 1.5.dp else 1.dp,
+                                                color = when {
+                                                    isLineCell -> BingoLime.copy(alpha = 0.3f)
+                                                    else -> Color.White.copy(alpha = 0.07f)
+                                                },
+                                                shape = RoundedCornerShape(8.dp)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "$num",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = when {
+                                                isLineCell -> BingoLime
+                                                isMarked -> Color(0xFF717583)
+                                                else -> Color.White
+                                            },
+                                            textDecoration = if (isMarked) TextDecoration.LineThrough else TextDecoration.None
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // Call History
-            if (state.callHistory.isNotEmpty()) {
-                Text(
-                    text = "Call History (${state.callHistory.size}/25)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(state.callHistory.reversed()) { number ->
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "$number",
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                // Opponents Strip
+                if (opponents.isNotEmpty()) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        itemsIndexed(opponents) { index, opp ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(BingoSurface)
+                                    .border(1.dp, BingoBorder, RoundedCornerShape(13.dp))
+                                    .padding(8.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    PlayerAvatar(playerIndex = index + 1, size = 30.dp)
+                                    Spacer(modifier = Modifier.width(7.dp))
+                                    Column {
+                                        Text(text = opp.name, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        WordProgressDisplay(completedLineCount = opp.completedLineCount, isCompact = true)
+                                    }
+                                    if (opp.isBot) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(BingoPurple.copy(alpha = 0.15f))
+                                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(text = "BOT", fontSize = 7.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB6A5FF))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
-    }
-}
 
-@Composable
-fun BingoHeader(completedLineCount: Int) {
-    val bingo = "BINGO"
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        bingo.forEachIndexed { index, letter ->
-            val isUnlocked = index < completedLineCount
-            val scale by animateFloatAsState(if (isUnlocked) 1.2f else 1.0f, label = "letterScale")
-            val bgColor by animateColorAsState(
-                if (isUnlocked) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.surfaceVariant,
-                label = "letterBg"
-            )
-            val textColor by animateColorAsState(
-                if (isUnlocked) MaterialTheme.colorScheme.onPrimary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                label = "letterText"
-            )
-
-            Box(
-                modifier = Modifier
-                    .scale(scale)
-                    .size(52.dp)
-                    .background(bgColor, shape = RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "$letter",
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = textColor
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun PlayerCardGrid(
-    cardCells: List<Int>,
-    markedNumbers: Set<Int>,
-    completedLines: Set<LineId>,
-    includeDiagonals: Boolean
-) {
-    val allPatterns = allLines(includeDiagonals)
-    val completedCellIndices = completedLines.flatMap { lineId ->
-        allPatterns.find { it.id == lineId }?.cellIndices ?: emptyList()
-    }.toSet()
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(5),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            itemsIndexed(cardCells) { index, number ->
-                val isMarked = number in markedNumbers
-                val isLineCompletedCell = index in completedCellIndices
-
-                val bgColor by animateColorAsState(
-                    targetValue = when {
-                        isLineCompletedCell -> MaterialTheme.colorScheme.primaryContainer
-                        isMarked -> MaterialTheme.colorScheme.secondaryContainer
-                        else -> MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    label = "cellBg"
-                )
-
+                // Number Picker
                 Box(
                     modifier = Modifier
-                        .aspectRatio(1f)
-                        .background(bgColor, shape = RoundedCornerShape(8.dp))
-                        .border(
-                            width = if (isLineCompletedCell) 2.dp else 1.dp,
-                            color = if (isLineCompletedCell) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant,
-                            shape = RoundedCornerShape(8.dp)
-                        ),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(BingoSurface)
+                        .border(1.dp, BingoBorder, RoundedCornerShape(18.dp))
+                        .padding(14.dp)
                 ) {
-                    Text(
-                        text = "$number",
-                        fontSize = 18.sp,
-                        fontWeight = if (isMarked) FontWeight.Bold else FontWeight.Normal,
-                        color = when {
-                            isLineCompletedCell -> MaterialTheme.colorScheme.onPrimaryContainer
-                            isMarked -> MaterialTheme.colorScheme.onSecondaryContainer
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = "Call a number", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(text = "${state.uncalledNumbers.size} available", fontSize = 10.sp, color = Color(0xFF777C8B))
                         }
-                    )
 
-                    // Strike-out animation overlay
-                    if (isMarked) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawLine(
-                                color = Color.Red.copy(alpha = 0.8f),
-                                start = Offset(8.dp.toPx(), 8.dp.toPx()),
-                                end = Offset(size.width - 8.dp.toPx(), size.height - 8.dp.toPx()),
-                                strokeWidth = 3.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(9),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(110.dp)
+                                .padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            items((1..25).toList()) { num ->
+                                val isCalled = num in state.callHistory
+                                val isSelected = selectedNumberToCall == num
+
+                                Box(
+                                    modifier = Modifier
+                                        .aspectRatio(1f)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(
+                                            when {
+                                                isSelected -> BingoLime
+                                                isCalled -> Color(0xFF1E2028)
+                                                else -> Color(0xFF282B35)
+                                            }
+                                        )
+                                        .border(1.dp, if (isSelected) BingoLime else Color.White.copy(alpha = 0.08f), RoundedCornerShape(7.dp))
+                                        .clickable(enabled = state.isHumanTurn && !isCalled) {
+                                            selectedNumberToCall = num
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "$num",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = when {
+                                            isSelected -> Color(0xFF12140F)
+                                            isCalled -> Color.White.copy(alpha = 0.22f)
+                                            else -> Color.White
+                                        },
+                                        textDecoration = if (isCalled) TextDecoration.LineThrough else TextDecoration.None
+                                    )
+                                }
+                            }
+                        }
+
+                        BingoPrimaryButton(
+                            text = if (selectedNumberToCall != null) "CALL NUMBER $selectedNumberToCall" else "SELECT A NUMBER",
+                            onClick = {
+                                selectedNumberToCall?.let {
+                                    onCallNumber(it)
+                                    selectedNumberToCall = null
+                                }
+                            },
+                            enabled = state.isHumanTurn && selectedNumberToCall != null,
+                            icon = Icons.Default.VolumeUp
+                        )
+                    }
+                }
+
+                // Call History
+                if (state.callHistory.isNotEmpty()) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = "Call history", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(text = "Latest", fontSize = 8.sp, color = Color(0xFF737886))
+                        }
+
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            items(state.callHistory.reversed()) { num ->
+                                val isLatest = num == state.callHistory.last()
+                                Box(
+                                    modifier = Modifier
+                                        .size(33.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isLatest) BingoLime else BingoSurface)
+                                        .border(1.dp, if (isLatest) BingoLime else BingoBorder, RoundedCornerShape(10.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "$num",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isLatest) Color(0xFF111111) else Color(0xFF777B88)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun NumberSelectorGrid(
-    callHistory: List<Int>,
-    isHumanTurn: Boolean,
-    onCallNumber: (Int) -> Unit
-) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(5),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(280.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        items(items = (1..25).toList()) { number ->
-            val isCalled = number in callHistory
-            val isClickable = isHumanTurn && !isCalled
-
-            val bgColor by animateColorAsState(
-                targetValue = when {
-                    isCalled -> MaterialTheme.colorScheme.outlineVariant
-                    isClickable -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.surfaceVariant
-                },
-                label = "btnBg"
-            )
-
-            Box(
-                modifier = Modifier
-                    .aspectRatio(1f)
-                    .background(bgColor, shape = RoundedCornerShape(8.dp))
-                    .clickable(enabled = isClickable) { onCallNumber(number) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "$number",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = when {
-                        isCalled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        isClickable -> MaterialTheme.colorScheme.onPrimary
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
             }
         }
     }
