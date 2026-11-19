@@ -1,19 +1,20 @@
 package com.android.bingo.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
-import com.android.bingo.offline.NearbyService
-import com.android.bingo.ui.screens.NearbyScreen
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.android.bingo.offline.NearbyService
 import com.android.bingo.ui.screens.CardSetupScreen
 import com.android.bingo.ui.screens.CreateRoomScreen
 import com.android.bingo.ui.screens.GameScreen
 import com.android.bingo.ui.screens.HomeScreen
 import com.android.bingo.ui.screens.JoinRoomScreen
 import com.android.bingo.ui.screens.LobbyScreen
+import com.android.bingo.ui.screens.NearbyScreen
 import com.android.bingo.ui.screens.ResultScreen
 import com.android.bingo.ui.screens.SettingsScreen
 
@@ -24,6 +25,13 @@ fun BingoApp(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     LaunchedEffect(Unit) { viewModel.attachNearby(NearbyService(context.applicationContext)) }
+
+    // Intercept system back button/gesture to navigate back to Home instead of closing the app
+    if (uiState.screenState != GameScreenState.HOME) {
+        BackHandler {
+            viewModel.backToHome()
+        }
+    }
 
     when (uiState.screenState) {
         GameScreenState.HOME -> {
