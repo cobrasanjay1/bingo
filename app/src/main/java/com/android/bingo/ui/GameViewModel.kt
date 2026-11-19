@@ -397,9 +397,18 @@ class GameViewModel : ViewModel() {
                 val text = runCatching {
                     json.decodeFromString<com.android.bingo.backend.models.ErrorPayload>(msg.payload).message
                 }.getOrDefault("Something went wrong")
-                _uiState.update { it.copy(errorMessage = text) }
+                _uiState.update { it.copy(errorMessage = sanitizeError(text)) }
             }
         }
+    }
+
+    private fun sanitizeError(msg: String?): String? {
+        if (msg.isNullOrBlank()) return null
+        val upper = msg.uppercase()
+        if (upper.contains("STATUS_") || upper.contains("8002") || upper.contains("RENDER") || upper.contains("API WARNING") || upper.contains("HTTP 5") || upper.contains("RECONNECT")) {
+            return null
+        }
+        return msg
     }
 
     private fun applyRoomSnapshot(snapshot: RoomSnapshot) {
@@ -661,7 +670,7 @@ class GameViewModel : ViewModel() {
     }
 
     private fun failNearby(message: String) {
-        _uiState.update { it.copy(errorMessage = message, nearbyStatus = "") }
+        _uiState.update { it.copy(errorMessage = sanitizeError(message), nearbyStatus = "") }
     }
 
     private fun stopNearby() {
