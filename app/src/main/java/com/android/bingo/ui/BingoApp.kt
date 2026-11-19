@@ -70,6 +70,7 @@ fun BingoApp(
                     else viewModel.backToHome()
                 },
                 onShuffle = viewModel::shuffleCard,
+                onSwapCells = viewModel::swapCardCells,
                 onLockCard = viewModel::startGame,
                 isLocal = uiState.gameMode == GameMode.LOCAL_BOTS
             )

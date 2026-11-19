@@ -83,6 +83,16 @@ class GameViewModel : ViewModel() {
         _uiState.update { it.copy(currentTheme = theme) }
     }
 
+    fun swapCardCells(index1: Int, index2: Int) {
+        val currentCells = _uiState.value.playerCard.cells.toMutableList()
+        if (index1 in currentCells.indices && index2 in currentCells.indices) {
+            val temp = currentCells[index1]
+            currentCells[index1] = currentCells[index2]
+            currentCells[index2] = temp
+            _uiState.update { it.copy(playerCard = Card(currentCells)) }
+        }
+    }
+
     fun updateJoinCodeInput(code: String) {
         _uiState.update { it.copy(joinRoomInput = code.uppercase().take(5)) }
     }

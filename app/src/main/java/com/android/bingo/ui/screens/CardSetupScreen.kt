@@ -60,11 +60,11 @@ fun CardSetupScreen(
     card: Card,
     onBack: () -> Unit,
     onShuffle: () -> Unit,
+    onSwapCells: (Int, Int) -> Unit,
     onLockCard: () -> Unit,
     isLocal: Boolean = true
 ) {
-    var selectedIndices = remember { mutableStateListOf<Int>() }
-    var currentCells = remember(card) { card.cells.toMutableList() }
+    val selectedIndices = remember { mutableStateListOf<Int>() }
 
     fun toggleSelect(index: Int) {
         if (selectedIndices.contains(index)) {
@@ -73,12 +73,8 @@ fun CardSetupScreen(
             if (selectedIndices.size < 1) {
                 selectedIndices.add(index)
             } else if (selectedIndices.size == 1) {
-                // Swap the two numbers!
                 val idx1 = selectedIndices[0]
-                val idx2 = index
-                val temp = currentCells[idx1]
-                currentCells[idx1] = currentCells[idx2]
-                currentCells[idx2] = temp
+                onSwapCells(idx1, index)
                 selectedIndices.clear()
             }
         }
@@ -175,7 +171,7 @@ fun CardSetupScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            itemsIndexed(currentCells) { index, num ->
+                            itemsIndexed(card.cells) { index, num ->
                                 val isSelected = selectedIndices.contains(index)
                                 Box(
                                     modifier = Modifier
