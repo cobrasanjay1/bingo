@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.android.bingo.ui.screens.CardSetupScreen
 import com.android.bingo.ui.screens.GameScreen
 import com.android.bingo.ui.screens.HomeScreen
+import com.android.bingo.ui.screens.LobbyScreen
 import com.android.bingo.ui.screens.ResultScreen
 
 @Composable
@@ -22,7 +23,20 @@ fun BingoApp(
                 onPlayerNameChange = viewModel::updatePlayerName,
                 onBotCountChange = viewModel::updateBotCount,
                 onToggleDiagonals = viewModel::toggleDiagonals,
-                onStartGame = viewModel::goToCardSetup
+                onSelectGameMode = viewModel::selectGameMode,
+                onJoinCodeChange = viewModel::updateJoinCodeInput,
+                onServerUrlChange = viewModel::updateServerUrl,
+                onStartLocalGame = viewModel::goToCardSetup,
+                onCreateOnlineRoom = viewModel::createOnlineRoom,
+                onJoinOnlineRoom = viewModel::joinOnlineRoom
+            )
+        }
+        GameScreenState.LOBBY -> {
+            LobbyScreen(
+                state = uiState,
+                onGoToCardSetup = viewModel::goToCardSetup,
+                onStartGame = viewModel::startGame,
+                onLeaveLobby = viewModel::backToHome
             )
         }
         GameScreenState.CARD_SETUP -> {
