@@ -3,6 +3,7 @@ package com.android.bingo.backend.db
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import org.flywaydb.core.Flyway
+import java.net.URI
 import java.sql.Connection
 import javax.sql.DataSource
 
@@ -18,9 +19,12 @@ object DatabaseFactory {
 
         val config = HikariConfig().apply {
             if (!databaseUrl.isNullOrBlank()) {
-                jdbcUrl = formatJdbcUrl(databaseUrl)
-                val user = System.getenv("POSTGRES_USER") ?: System.getenv("DB_USER")
-                val pass = System.getenv("POSTGRES_PASSWORD") ?: System.getenv("DB_PASSWORD")
+                val (formattedUrl, user, pass) = parseDatabaseConfig(
+                    databaseUrl,
+                    System.getenv("POSTGRES_USER") ?: System.getenv("DB_USER"),
+                    System.getenv("POSTGRES_PASSWORD") ?: System.getenv("DB_PASSWORD")
+                )
+                jdbcUrl = formattedUrl
                 if (!user.isNullOrBlank()) username = user
                 if (!pass.isNullOrBlank()) password = pass
                 driverClassName = "org.postgresql.Driver"
@@ -44,15 +48,39 @@ object DatabaseFactory {
         flyway.migrate()
     }
 
-    private fun formatJdbcUrl(url: String): String {
-        val trimmed = url.trim()
-        return when {
-            trimmed.startsWith("jdbc:postgresql://") -> trimmed
-            trimmed.startsWith("jdbc:postgres://") -> "jdbc:postgresql://" + trimmed.removePrefix("jdbc:postgres://")
-            trimmed.startsWith("postgresql://") -> "jdbc:postgresql://" + trimmed.removePrefix("postgresql://")
-            trimmed.startsWith("postgres://") -> "jdbc:postgresql://" + trimmed.removePrefix("postgres://")
-            trimmed.startsWith("jdbc:") -> trimmed
-            else -> "jdbc:postgresql://$trimmed"
+    private fun parseDatabaseConfig(
+        rawUrl: String,
+        envUser: String?,
+        envPass: String?
+    ): Triple<String, String?, String?> {
+        val trimmed = rawUrl.trim()
+        val cleanUrl = when {
+            trimmed.startsWith("jdbc:") -> trimmed.removePrefix("jdbc:")
+            else -> trimmed
+        }
+
+        return try {
+            val uri = URI(cleanUrl)
+            val host = uri.host ?: return Triple(rawUrl, envUser, envPass)
+            val port = if (uri.port != -1) uri.port else 5432
+            val path = uri.path.takeIf { !it.isNullOrBlank() } ?: "/postgres"
+            val query = uri.query
+
+            var user = envUser
+            var pass = envPass
+
+            if (uri.userInfo != null && uri.userInfo.contains(":")) {
+                val parts = uri.userInfo.split(":", limit = 2)
+                if (user.isNullOrBlank()) user = parts[0]
+                if (pass.isNullOrBlank()) pass = parts[1]
+            }
+
+            val baseJdbcUrl = "jdbc:postgresql://$host:$port$path"
+            val finalJdbcUrl = if (!query.isNullOrBlank()) "$baseJdbcUrl?$query" else baseJdbcUrl
+
+            Triple(finalJdbcUrl, user, pass)
+        } catch (e: Exception) {
+            Triple(rawUrl, envUser, envPass)
         }
     }
 
