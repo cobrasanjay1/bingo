@@ -203,6 +203,7 @@ object GameService {
             val currentTurnId = roomRs.getString("current_turn_player_id")
             val includeDiagonals = roomRs.getBoolean("include_diagonals")
             val turnSeconds = roomRs.getInt("turn_seconds")
+            val tieMode = roomRs.getString("tie_mode") ?: "ALLOW_CO_WINNERS"
 
             if (status != "PLAYING") throw IllegalStateException("Game is not in PLAYING state.")
             if (callerPlayerId != null && callerPlayerId != currentTurnId) {
@@ -293,7 +294,14 @@ object GameService {
             var nextTurnId: String? = null
             var nextDeadline: Timestamp? = null
 
-            if (winningPlayerIds.isNotEmpty() || nextSeq >= 25) {
+            if (winningPlayerIds.isNotEmpty()) {
+                if (tieMode == "SINGLE_WINNER" && winningPlayerIds.size > 1) {
+                    val singleWinner = winningPlayerIds.firstOrNull { it == currentTurnId } ?: winningPlayerIds.first()
+                    winningPlayerIds.clear()
+                    winningPlayerIds.add(singleWinner)
+                }
+                nextStatus = "FINISHED"
+            } else if (nextSeq >= 25) {
                 nextStatus = "FINISHED"
             } else {
                 val currentIndex = playerIds.indexOf(currentTurnId)
