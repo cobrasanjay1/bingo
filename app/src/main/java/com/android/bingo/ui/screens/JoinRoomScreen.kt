@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,8 +37,6 @@ import com.android.bingo.ui.GameUiState
 import com.android.bingo.ui.components.AppHeader
 import com.android.bingo.ui.components.BingoField
 import com.android.bingo.ui.components.BingoPrimaryButton
-import com.android.bingo.ui.theme.BingoBackground
-import com.android.bingo.ui.theme.BingoLime
 import com.android.bingo.ui.theme.BingoMuted
 
 @Composable
@@ -45,12 +44,12 @@ fun JoinRoomScreen(
     state: GameUiState,
     onBack: () -> Unit,
     onJoinCodeChange: (String) -> Unit,
-    onPlayerNameChange: (String) -> Unit,
+    onPlayerNameChange: (String) -> Unit = {},
     onJoinRoom: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = BingoBackground
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             AppHeader(title = "Join a Game", onBack = onBack)
@@ -69,14 +68,14 @@ fun JoinRoomScreen(
                         .padding(top = 16.dp)
                         .size(76.dp)
                         .clip(CircleShape)
-                        .background(BingoLime.copy(alpha = 0.07f))
-                        .border(1.dp, BingoLime.copy(alpha = 0.18f), CircleShape),
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.07f))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Lock,
                         contentDescription = null,
-                        tint = BingoLime,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(34.dp)
                     )
                 }
@@ -103,12 +102,6 @@ fun JoinRoomScreen(
                     onValueChange = onJoinCodeChange,
                     placeholder = "— — — — —",
                     isCodeField = true
-                )
-
-                BingoField(
-                    label = "PLAYER NAME",
-                    value = state.playerName,
-                    onValueChange = onPlayerNameChange
                 )
 
                 BingoPrimaryButton(

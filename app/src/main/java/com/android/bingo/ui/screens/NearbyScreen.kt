@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,13 +39,9 @@ import com.android.bingo.ui.GameUiState
 import com.android.bingo.ui.NearbyHost
 import com.android.bingo.ui.components.AppHeader
 import com.android.bingo.ui.components.BingoButtonVariant
-import com.android.bingo.ui.components.BingoField
 import com.android.bingo.ui.components.BingoPrimaryButton
 import com.android.bingo.ui.components.ErrorBanner
-import com.android.bingo.ui.theme.BingoBackground
-import com.android.bingo.ui.theme.BingoBorder
 import com.android.bingo.ui.theme.BingoMuted
-import com.android.bingo.ui.theme.BingoSurface
 
 private enum class PendingAction { HOST, SEARCH }
 
@@ -52,7 +49,7 @@ private enum class PendingAction { HOST, SEARCH }
 fun NearbyScreen(
     state: GameUiState,
     onBack: () -> Unit,
-    onPlayerNameChange: (String) -> Unit,
+    onPlayerNameChange: (String) -> Unit = {},
     onHost: () -> Unit,
     onSearch: () -> Unit,
     onJoin: (NearbyHost) -> Unit,
@@ -83,7 +80,7 @@ fun NearbyScreen(
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = BingoBackground) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize()) {
             AppHeader(title = "Play Nearby", onBack = onBack)
             ErrorBanner(message = state.errorMessage, onDismiss = onDismissError)
@@ -99,13 +96,6 @@ fun NearbyScreen(
                     text = "Play with friends in the same room using Bluetooth / Wi-Fi Direct. No internet needed.",
                     fontSize = 13.sp,
                     color = BingoMuted
-                )
-
-                BingoField(
-                    label = "PLAYER NAME",
-                    value = state.playerName,
-                    onValueChange = onPlayerNameChange,
-                    placeholder = "Enter your name"
                 )
 
                 BingoPrimaryButton(
@@ -129,8 +119,8 @@ fun NearbyScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(BingoSurface)
-                            .border(1.dp, BingoBorder, RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
                             .clickable { onJoin(host) }
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
