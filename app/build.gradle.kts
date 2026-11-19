@@ -45,7 +45,11 @@ android {
 
 dependencies {
     implementation(project(":game-engine"))
-    implementation(project(":backend"))
+    implementation(project(":backend")) {
+        exclude(group = "ch.qos.logback")
+        exclude(group = "io.ktor", module = "ktor-server-netty-jvm")
+    }
+    implementation("org.slf4j:slf4j-android:1.7.36")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
