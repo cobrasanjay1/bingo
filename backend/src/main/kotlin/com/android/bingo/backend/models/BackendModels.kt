@@ -6,7 +6,9 @@ import kotlinx.serialization.Serializable
 data class CreateRoomRequest(
     val displayName: String,
     val includeDiagonals: Boolean = true,
-    val tieMode: String = "ALLOW_CO_WINNERS"
+    val tieMode: String = "ALLOW_CO_WINNERS",
+    val maxPlayers: Int = 5,
+    val turnSeconds: Int = 30
 )
 
 @Serializable
@@ -60,7 +62,10 @@ data class RoomSnapshot(
     val turnDeadlineEpochMs: Long?,
     val players: List<PublicPlayerInfo>,
     val callHistory: List<Int>,
-    val winners: List<String> = emptyList()
+    val winners: List<String> = emptyList(),
+    val maxPlayers: Int = 5,
+    val turnSeconds: Int = 30,
+    val serverTimeEpochMs: Long = 0L
 )
 
 @Serializable

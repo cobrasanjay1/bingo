@@ -50,6 +50,7 @@ dependencies {
         exclude(group = "io.ktor", module = "ktor-server-netty-jvm")
     }
     implementation("org.slf4j:slf4j-android:1.7.36")
+    implementation("com.google.android.gms:play-services-nearby:19.3.0")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

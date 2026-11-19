@@ -6,6 +6,10 @@ import com.android.bingo.backend.models.CreateRoomResponse
 import com.android.bingo.backend.models.JoinRoomRequest
 import com.android.bingo.backend.models.JoinRoomResponse
 import com.android.bingo.backend.models.LockCardRequest
+import com.android.bingo.backend.models.RoomSnapshot
+import com.android.bingo.backend.models.WsMessage
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import com.android.bingo.backend.service.GameService
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
@@ -16,6 +20,20 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 
+private val wsJson = Json { ignoreUnknownKeys = true }
+
+fun snapshotMessage(type: String, code: String, playerId: String?, snapshot: RoomSnapshot) = WsMessage(
+    type = type,
+    roomCode = code.uppercase(),
+    playerId = playerId,
+    payload = wsJson.encodeToString(snapshot)
+)
+
+suspend fun broadcastSnapshot(code: String, type: String, playerId: String?) {
+    val snapshot = GameService.getRoomSnapshot(code)
+    broadcastToRoom(code, snapshotMessage(type, code, playerId, snapshot))
+}
+
 fun Route.roomRoutes() {
     route("/api/rooms") {
         // Create Room
@@ -24,7 +42,9 @@ fun Route.roomRoutes() {
             val (roomCode, hostPlayerId) = GameService.createRoom(
                 hostName = req.displayName,
                 includeDiagonals = req.includeDiagonals,
-                tieMode = req.tieMode
+                tieMode = req.tieMode,
+                maxPlayers = req.maxPlayers,
+                turnSeconds = req.turnSeconds
             )
             call.respond(
                 HttpStatusCode.Created,
@@ -41,6 +61,7 @@ fun Route.roomRoutes() {
             val code = call.parameters["code"] ?: return@post call.respond(HttpStatusCode.BadRequest, "Missing room code")
             val req = call.receive<JoinRoomRequest>()
             val playerId = GameService.joinRoom(code, req.displayName)
+            broadcastSnapshot(code, "SNAPSHOT", playerId)
             call.respond(
                 HttpStatusCode.OK,
                 JoinRoomResponse(
@@ -63,6 +84,7 @@ fun Route.roomRoutes() {
             val playerId = call.request.headers["X-Player-ID"] ?: return@post call.respond(HttpStatusCode.Unauthorized, "Missing X-Player-ID header")
             val req = call.receive<LockCardRequest>()
             GameService.lockCard(playerId, req.cardCells)
+            call.parameters["code"]?.let { broadcastSnapshot(it, "PLAYER_PROGRESS_UPDATED", playerId) }
             call.respond(HttpStatusCode.OK, mapOf("status" to "LOCKED"))
         }
 
@@ -72,6 +94,7 @@ fun Route.roomRoutes() {
             val hostPlayerId = call.request.headers["X-Player-ID"] ?: return@post call.respond(HttpStatusCode.Unauthorized, "Missing X-Player-ID header")
             GameService.startGame(code, hostPlayerId)
             val snapshot = GameService.getRoomSnapshot(code)
+            broadcastToRoom(code, snapshotMessage("GAME_STARTED", code, hostPlayerId, snapshot))
             call.respond(HttpStatusCode.OK, snapshot)
         }
 
@@ -81,6 +104,10 @@ fun Route.roomRoutes() {
             val playerId = call.request.headers["X-Player-ID"] ?: return@post call.respond(HttpStatusCode.Unauthorized, "Missing X-Player-ID header")
             val req = call.receive<CallNumberRequest>()
             val snapshot = GameService.processCall(code, playerId, req.number)
+            broadcastToRoom(
+                code,
+                snapshotMessage(if (snapshot.status == "FINISHED") "GAME_FINISHED" else "NUMBER_CALLED", code, playerId, snapshot)
+            )
             call.respond(HttpStatusCode.OK, snapshot)
         }
     }

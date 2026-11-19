@@ -2,6 +2,8 @@ package com.android.bingo.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.bingo.backend.models.CallNumberRequest
+import com.android.bingo.backend.models.LockCardRequest
 import com.android.bingo.backend.models.RoomSnapshot
 import com.android.bingo.backend.models.WsMessage
 import com.android.bingo.engine.Card
@@ -10,6 +12,8 @@ import com.android.bingo.engine.applyCall
 import com.android.bingo.engine.generateCard
 import com.android.bingo.model.LocalPlayer
 import com.android.bingo.network.BingoApiClient
+import com.android.bingo.offline.NearbyService
+import com.android.bingo.offline.OfflineHost
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class GameViewModel : ViewModel() {
@@ -31,8 +36,20 @@ class GameViewModel : ViewModel() {
     private var botTurnJob: Job? = null
     private var wsJob: Job? = null
 
+    // Nearby (offline) play
+    private var nearby: NearbyService? = null
+    private var offlineHost: OfflineHost? = null
+    private var hostEndpointId: String? = null
+    private val emptyCard = Card(emptyList())
+
+    /** Call once from the UI layer; keeps this ViewModel free of Android Context. */
+    fun attachNearby(service: NearbyService) {
+        nearby = service
+    }
+
     fun updatePlayerName(name: String) {
-        _uiState.update { it.copy(playerName = name.ifBlank { "Player 1" }) }
+        // Keep exactly what the user typed so the field can be cleared; use resolvedName when it matters.
+        _uiState.update { it.copy(playerName = name.take(16)) }
     }
 
     fun updateBotCount(count: Int) {
@@ -119,7 +136,7 @@ class GameViewModel : ViewModel() {
     // --- LOCAL PLAY (BOTS) ---
 
     fun startGame() {
-        if (_uiState.value.gameMode == GameMode.ONLINE_MULTIPLAYER) {
+        if (_uiState.value.isNetworked) {
             lockAndStartOnlineGame()
             return
         }
@@ -127,7 +144,7 @@ class GameViewModel : ViewModel() {
         val state = _uiState.value
         val human = LocalPlayer(
             id = "human_1",
-            name = state.playerName,
+            name = state.resolvedName,
             isBot = false,
             card = state.playerCard
         )
@@ -147,7 +164,7 @@ class GameViewModel : ViewModel() {
                 players = listOf(human) + bots,
                 currentTurnIndex = 0,
                 callHistory = emptyList(),
-                turnSecondsRemaining = 30,
+                turnSecondsRemaining = state.turnDurationSeconds,
                 winners = emptyList()
             )
         }
@@ -158,7 +175,7 @@ class GameViewModel : ViewModel() {
 
     fun callNumber(number: Int) {
         val state = _uiState.value
-        if (state.gameMode == GameMode.ONLINE_MULTIPLAYER) {
+        if (state.isNetworked) {
             callOnlineNumber(number)
             return
         }
@@ -181,7 +198,9 @@ class GameViewModel : ViewModel() {
         }
 
         val newHistory = state.callHistory + number
-        val winningPlayers = updatedPlayers.filter { it.isWinnerPlayer }
+        val allWinners = updatedPlayers.filter { it.isWinnerPlayer }
+        // "Allow simultaneous winners" off => the earliest seat wins a tie.
+        val winningPlayers = if (state.simultaneousWinners) allWinners else allWinners.take(1)
 
         if (winningPlayers.isNotEmpty()) {
             stopTimerAndBotJob()
@@ -200,7 +219,7 @@ class GameViewModel : ViewModel() {
                     players = updatedPlayers,
                     callHistory = newHistory,
                     currentTurnIndex = nextTurnIndex,
-                    turnSecondsRemaining = 30
+                    turnSecondsRemaining = state.turnDurationSeconds
                 )
             }
             startTurnTimer()
@@ -226,27 +245,27 @@ class GameViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Greedy bot: for every candidate number, score the resulting board. Finishing a line
+     * is worth a lot; otherwise prefer numbers that sit on lines that are already close
+     * to done (squared so a 4/5 line matters more than two 2/5 lines). Ties are random,
+     * so bots are not predictable.
+     */
     private fun selectBotCall(bot: LocalPlayer, uncalled: List<Int>, includeDiagonals: Boolean): Int {
         if (uncalled.isEmpty()) return 1
-        var bestNumber = uncalled.random()
-        var maxNewlyCompleted = -1
+        val lines = com.android.bingo.engine.allLines(includeDiagonals).filter { it.id !in bot.completedLines }
 
-        for (num in uncalled) {
-            if (num in bot.card.cells) {
-                val result = applyCall(
-                    card = bot.card,
-                    markedNumbers = bot.markedNumbers,
-                    number = num,
-                    alreadyCompleted = bot.completedLines,
-                    includeDiagonals = includeDiagonals
-                )
-                if (result.newlyCompletedLines.size > maxNewlyCompleted) {
-                    maxNewlyCompleted = result.newlyCompletedLines.size
-                    bestNumber = num
-                }
+        fun score(num: Int): Int {
+            val idx = bot.card.cells.indexOf(num)
+            if (idx < 0) return 0
+            return lines.filter { idx in it.cellIndices }.sumOf { line ->
+                val marked = line.cellIndices.count { bot.card.cells[it] in bot.markedNumbers }
+                if (marked == 4) 100 else (marked + 1) * (marked + 1)
             }
         }
-        return bestNumber
+
+        val best = uncalled.maxOf { score(it) }
+        return uncalled.filter { score(it) == best }.random()
     }
 
     // --- ONLINE MULTIPLAYER ---
@@ -256,7 +275,13 @@ class GameViewModel : ViewModel() {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
         viewModelScope.launch {
-            apiClient.createRoom(state.playerName, state.includeDiagonals)
+            apiClient.createRoom(
+                displayName = state.resolvedName,
+                includeDiagonals = state.includeDiagonals,
+                tieMode = if (state.simultaneousWinners) "ALLOW_CO_WINNERS" else "SINGLE_WINNER",
+                maxPlayers = state.maxPlayers,
+                turnSeconds = state.turnDurationSeconds
+            )
                 .onSuccess { res ->
                     _uiState.update {
                         it.copy(
@@ -267,6 +292,7 @@ class GameViewModel : ViewModel() {
                             screenState = GameScreenState.LOBBY
                         )
                     }
+                    lockCurrentCardOnline(res.roomCode, res.playerId)
                     connectOnlineWebSocket(res.roomCode, res.playerId)
                 }
                 .onFailure { err ->
@@ -281,7 +307,7 @@ class GameViewModel : ViewModel() {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
         viewModelScope.launch {
-            apiClient.joinRoom(state.joinRoomInput, state.playerName)
+            apiClient.joinRoom(state.joinRoomInput, state.resolvedName)
                 .onSuccess { res ->
                     _uiState.update {
                         it.copy(
@@ -292,6 +318,7 @@ class GameViewModel : ViewModel() {
                             screenState = GameScreenState.LOBBY
                         )
                     }
+                    lockCurrentCardOnline(res.roomCode, res.playerId)
                     connectOnlineWebSocket(res.roomCode, res.playerId)
                 }
                 .onFailure { err ->
@@ -300,9 +327,22 @@ class GameViewModel : ViewModel() {
         }
     }
 
+    /** The server auto-locks a random card if we never send one, which would not match what we show. */
+    private suspend fun lockCurrentCardOnline(roomCode: String, playerId: String) {
+        val card = _uiState.value.playerCard
+        apiClient.lockCard(roomCode, playerId, card.cells)
+            .onSuccess { _uiState.update { it.copy(lockedCard = card) } }
+            .onFailure { err -> _uiState.update { it.copy(errorMessage = err.message) } }
+    }
+
     private fun connectOnlineWebSocket(roomCode: String, playerId: String) {
         wsJob?.cancel()
-        wsJob = apiClient.connectWebSocket(viewModelScope, roomCode, playerId) { msg ->
+        wsJob = apiClient.connectWebSocket(
+            scope = viewModelScope,
+            roomCode = roomCode,
+            playerId = playerId,
+            onConnection = { up -> _uiState.update { it.copy(connected = up) } }
+        ) { msg ->
             handleWebSocketMessage(msg)
         }
     }
@@ -317,23 +357,38 @@ class GameViewModel : ViewModel() {
                     // Ignore parse issues
                 }
             }
+            "WELCOME" -> {
+                // Nearby guest: the host tells us which seat we have, then we send our card.
+                _uiState.update { it.copy(myPlayerId = msg.playerId.orEmpty()) }
+                sendNearbyLock(_uiState.value.playerCard)
+            }
+            "ERROR" -> {
+                val text = runCatching {
+                    json.decodeFromString<com.android.bingo.backend.models.ErrorPayload>(msg.payload).message
+                }.getOrDefault("Something went wrong")
+                _uiState.update { it.copy(errorMessage = text) }
+            }
         }
     }
 
     private fun applyRoomSnapshot(snapshot: RoomSnapshot) {
         val state = _uiState.value
+        val myCard = state.lockedCard ?: state.playerCard
 
-        val updatedPlayers = snapshot.players.map { publicPlayer ->
-            val existingPlayer = state.players.find { it.id == publicPlayer.id }
-            val card = existingPlayer?.card ?: generateCard()
-
+        // Only our own card is known on this device. Opponents are shown from the
+        // server-reported line count; we never invent cards for them.
+        val updatedPlayers = snapshot.players.map { p ->
+            val isMe = p.id == state.myPlayerId
             LocalPlayer(
-                id = publicPlayer.id,
-                name = publicPlayer.displayName,
+                id = p.id,
+                name = p.displayName,
                 isBot = false,
-                card = card,
-                markedNumbers = snapshot.callHistory.filter { it in card.cells }.toSet(),
-                completedLines = calculateCompletedLines(card, snapshot.callHistory, snapshot.includeDiagonals)
+                card = if (isMe) myCard else emptyCard,
+                markedNumbers = if (isMe) snapshot.callHistory.filter { it in myCard.cells }.toSet() else emptySet(),
+                completedLines = if (isMe) calculateCompletedLines(myCard, snapshot.callHistory, snapshot.includeDiagonals) else emptySet(),
+                serverLineCount = p.completedLineCount,
+                isHost = p.isHost,
+                cardLocked = p.cardLocked
             )
         }
 
@@ -347,6 +402,8 @@ class GameViewModel : ViewModel() {
             else -> state.screenState
         }
 
+        val offset = if (snapshot.serverTimeEpochMs > 0) snapshot.serverTimeEpochMs - System.currentTimeMillis() else 0L
+
         _uiState.update {
             it.copy(
                 screenState = newScreenState,
@@ -354,8 +411,35 @@ class GameViewModel : ViewModel() {
                 currentTurnIndex = turnIndex,
                 callHistory = snapshot.callHistory,
                 winners = winningPlayers,
-                includeDiagonals = snapshot.includeDiagonals
+                includeDiagonals = snapshot.includeDiagonals,
+                maxPlayers = snapshot.maxPlayers,
+                turnDurationSeconds = snapshot.turnSeconds,
+                turnDeadlineMs = snapshot.turnDeadlineEpochMs,
+                clockOffsetMs = offset,
+                isHost = snapshot.hostPlayerId == it.myPlayerId
             )
+        }
+
+        if (snapshot.status == "PLAYING" && timerJob?.isActive != true) startDeadlineTimer()
+    }
+
+    /** Networked games: derive the countdown from the host/server deadline instead of counting locally. */
+    private fun startDeadlineTimer() {
+        timerJob?.cancel()
+        timerJob = viewModelScope.launch {
+            while (true) {
+                val s = _uiState.value
+                if (s.screenState != GameScreenState.PLAYING) break
+                val deadline = s.turnDeadlineMs
+                if (deadline != null) {
+                    val now = System.currentTimeMillis() + s.clockOffsetMs
+                    val remaining = ((deadline - now + 999) / 1000).toInt().coerceAtLeast(0)
+                    if (remaining != s.turnSecondsRemaining) {
+                        _uiState.update { it.copy(turnSecondsRemaining = remaining) }
+                    }
+                }
+                delay(250)
+            }
         }
     }
 
@@ -374,10 +458,35 @@ class GameViewModel : ViewModel() {
 
     private fun lockAndStartOnlineGame() {
         val state = _uiState.value
+        val card = state.playerCard
+
+        if (state.gameMode == GameMode.NEARBY) {
+            val host = offlineHost
+            if (state.isHost && host != null) {
+                host.lockCard(state.myPlayerId, card.cells)
+                _uiState.update { it.copy(lockedCard = card) }
+                host.start(state.myPlayerId)?.let { err ->
+                    _uiState.update { it.copy(errorMessage = err, screenState = GameScreenState.LOBBY) }
+                }
+            } else {
+                sendNearbyLock(card)
+                _uiState.update { it.copy(screenState = GameScreenState.LOBBY) }
+            }
+            return
+        }
+
         viewModelScope.launch {
-            apiClient.lockCard(state.roomCode, state.myPlayerId, state.playerCard.cells)
+            apiClient.lockCard(state.roomCode, state.myPlayerId, card.cells)
+                .onSuccess { _uiState.update { it.copy(lockedCard = card) } }
+                .onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message, screenState = GameScreenState.LOBBY) }
+                    return@launch
+                }
             if (state.isHost) {
                 apiClient.startGame(state.roomCode, state.myPlayerId)
+                    .onFailure { err ->
+                        _uiState.update { it.copy(errorMessage = err.message, screenState = GameScreenState.LOBBY) }
+                    }
             } else {
                 _uiState.update { it.copy(screenState = GameScreenState.LOBBY) }
             }
@@ -388,9 +497,147 @@ class GameViewModel : ViewModel() {
         val state = _uiState.value
         if (!state.isHumanTurn) return
 
+        if (state.gameMode == GameMode.NEARBY) {
+            val host = offlineHost
+            if (host != null) {
+                host.call(state.myPlayerId, number)?.let { err -> _uiState.update { it.copy(errorMessage = err) } }
+            } else {
+                hostEndpointId?.let { nearby?.send(it, WsMessage(
+                    type = "CALL_NUMBER", playerId = state.myPlayerId,
+                    payload = json.encodeToString(CallNumberRequest(number))
+                )) }
+            }
+            return
+        }
+
         viewModelScope.launch {
             apiClient.callNumber(state.roomCode, state.myPlayerId, number)
+                .onFailure { err -> _uiState.update { it.copy(errorMessage = err.message) } }
         }
+    }
+
+    fun dismissError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    // --- NEARBY (OFFLINE) PLAY: Bluetooth / Wi-Fi Direct, no internet ---
+
+    fun goToNearby() {
+        stopNearby()
+        _uiState.update {
+            it.copy(
+                screenState = GameScreenState.NEARBY,
+                gameMode = GameMode.NEARBY,
+                errorMessage = null,
+                nearbyHosts = emptyList(),
+                nearbyStatus = "",
+                playerCard = generateCard(),
+                lockedCard = null
+            )
+        }
+    }
+
+    fun hostNearbyRoom() {
+        val svc = nearby ?: return failNearby("Nearby play is not available on this device.")
+        val s = _uiState.value
+        val hostId = "host"
+        val host = OfflineHost(
+            scope = viewModelScope,
+            hostId = hostId,
+            hostName = s.resolvedName,
+            includeDiagonals = s.includeDiagonals,
+            turnSeconds = s.turnDurationSeconds,
+            maxPlayers = s.maxPlayers
+        ) { type, snapshot -> onOfflineEvent(type, snapshot) }
+        offlineHost = host
+
+        svc.listener = object : NearbyService.Listener {
+            override fun onPeerConnected(endpointId: String, name: String) {
+                if (host.addPlayer(endpointId, name)) {
+                    svc.send(endpointId, WsMessage(type = "WELCOME", playerId = endpointId))
+                    host.republish()
+                } else {
+                    svc.disconnect(endpointId)
+                }
+            }
+            override fun onPeerDisconnected(endpointId: String) = host.removePlayer(endpointId)
+            override fun onMessage(fromEndpointId: String, message: WsMessage) {
+                val error = when (message.type) {
+                    "LOCK_CARD" -> runCatching { json.decodeFromString<LockCardRequest>(message.payload) }
+                        .getOrNull()?.let { host.lockCard(fromEndpointId, it.cardCells) } ?: "Bad card."
+                    "CALL_NUMBER" -> runCatching { json.decodeFromString<CallNumberRequest>(message.payload) }
+                        .getOrNull()?.let { host.call(fromEndpointId, it.number) } ?: "Bad call."
+                    else -> null
+                }
+                if (error != null) svc.send(fromEndpointId, WsMessage(
+                    type = "ERROR",
+                    payload = json.encodeToString(com.android.bingo.backend.models.ErrorPayload(error))
+                ))
+            }
+            override fun onError(message: String) = failNearby(message)
+        }
+        svc.startAdvertising(s.resolvedName) { host.canAccept() }
+
+        _uiState.update {
+            it.copy(myPlayerId = hostId, isHost = true, roomCode = "NEARBY", screenState = GameScreenState.LOBBY, errorMessage = null)
+        }
+        host.lockCard(hostId, s.playerCard.cells)
+        _uiState.update { it.copy(lockedCard = it.playerCard) }
+    }
+
+    fun searchNearbyGames() {
+        val svc = nearby ?: return failNearby("Nearby play is not available on this device.")
+        svc.listener = object : NearbyService.Listener {
+            override fun onHostFound(host: NearbyHost) {
+                _uiState.update { s -> s.copy(nearbyHosts = (s.nearbyHosts.filter { it.endpointId != host.endpointId } + host)) }
+            }
+            override fun onHostLost(endpointId: String) {
+                _uiState.update { s -> s.copy(nearbyHosts = s.nearbyHosts.filter { it.endpointId != endpointId }) }
+            }
+            override fun onPeerConnected(endpointId: String, name: String) {
+                hostEndpointId = endpointId
+                svc.stopDiscovery()
+                _uiState.update { it.copy(screenState = GameScreenState.LOBBY, roomCode = "NEARBY", isHost = false, connected = true, nearbyStatus = "") }
+            }
+            override fun onPeerDisconnected(endpointId: String) {
+                _uiState.update { it.copy(connected = false, errorMessage = "Disconnected from the host.") }
+            }
+            override fun onMessage(fromEndpointId: String, message: WsMessage) = handleWebSocketMessage(message)
+            override fun onError(message: String) = failNearby(message)
+        }
+        svc.startDiscovery()
+        _uiState.update { it.copy(nearbyHosts = emptyList(), nearbyStatus = "Searching for nearby games...", errorMessage = null) }
+    }
+
+    fun joinNearbyHost(host: NearbyHost) {
+        nearby?.requestConnection(_uiState.value.resolvedName, host.endpointId)
+        _uiState.update { it.copy(nearbyStatus = "Connecting to ${host.name}...") }
+    }
+
+    private fun sendNearbyLock(card: Card) {
+        val target = hostEndpointId ?: return
+        nearby?.send(target, WsMessage(
+            type = "LOCK_CARD",
+            playerId = _uiState.value.myPlayerId,
+            payload = json.encodeToString(LockCardRequest(card.cells))
+        ))
+        _uiState.update { it.copy(lockedCard = card) }
+    }
+
+    private fun onOfflineEvent(type: String, snapshot: RoomSnapshot) {
+        applyRoomSnapshot(snapshot)
+        nearby?.broadcast(WsMessage(type = type, roomCode = "NEARBY", payload = json.encodeToString(snapshot)))
+    }
+
+    private fun failNearby(message: String) {
+        _uiState.update { it.copy(errorMessage = message, nearbyStatus = "") }
+    }
+
+    private fun stopNearby() {
+        offlineHost?.shutdown()
+        offlineHost = null
+        hostEndpointId = null
+        nearby?.stopAll()
     }
 
     private fun startTurnTimer() {
@@ -403,10 +650,8 @@ class GameViewModel : ViewModel() {
 
                 val remaining = state.turnSecondsRemaining - 1
                 if (remaining <= 0) {
-                    if (state.gameMode == GameMode.LOCAL_BOTS) {
-                        val autoPick = state.uncalledNumbers.randomOrNull()
-                        if (autoPick != null) callNumber(autoPick)
-                    }
+                    val autoPick = state.uncalledNumbers.randomOrNull()
+                    if (autoPick != null) callNumber(autoPick)
                     break
                 } else {
                     _uiState.update { it.copy(turnSecondsRemaining = remaining) }
@@ -427,7 +672,22 @@ class GameViewModel : ViewModel() {
     fun backToHome() {
         stopTimerAndBotJob()
         wsJob?.cancel()
-        _uiState.update { GameUiState() }
+        stopNearby()
+        // Keep the user's identity and settings; only the game/session state is reset.
+        _uiState.update {
+            GameUiState(
+                playerName = it.playerName,
+                botCount = it.botCount,
+                maxPlayers = it.maxPlayers,
+                includeDiagonals = it.includeDiagonals,
+                simultaneousWinners = it.simultaneousWinners,
+                turnDurationSeconds = it.turnDurationSeconds,
+                serverUrl = it.serverUrl,
+                soundEnabled = it.soundEnabled,
+                hapticsEnabled = it.hapticsEnabled,
+                currentTheme = it.currentTheme
+            )
+        }
     }
 
     private fun stopTimerAndBotJob() {
@@ -439,5 +699,6 @@ class GameViewModel : ViewModel() {
         super.onCleared()
         stopTimerAndBotJob()
         wsJob?.cancel()
+        stopNearby()
     }
 }

@@ -477,3 +477,20 @@ fun HeroBallGraphic() {
         }
     }
 }
+
+@Composable
+fun ErrorBanner(message: String?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    if (message.isNullOrBlank()) return
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(BingoDanger.copy(alpha = 0.16f))
+            .clickable { onDismiss() }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = message, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Text(text = "DISMISS", color = BingoDanger, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}

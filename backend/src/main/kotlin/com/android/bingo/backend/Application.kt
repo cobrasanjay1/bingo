@@ -4,6 +4,11 @@ import com.android.bingo.backend.db.DatabaseFactory
 import com.android.bingo.backend.routes.healthRoutes
 import com.android.bingo.backend.routes.roomRoutes
 import com.android.bingo.backend.routes.webSocketRoutes
+import com.android.bingo.backend.routes.broadcastToRoom
+import com.android.bingo.backend.routes.snapshotMessage
+import com.android.bingo.backend.service.GameService
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -66,6 +71,21 @@ fun Application.module() {
         }
         exception<Throwable> { call, cause ->
             call.respond(HttpStatusCode.InternalServerError, mapOf("error" to (cause.message ?: "Internal server error")))
+        }
+    }
+
+    // Server-side turn timer: auto-plays a random number when a player runs out of time.
+    launch {
+        while (true) {
+            delay(1000)
+            runCatching {
+                GameService.expireTurns().forEach { snap ->
+                    broadcastToRoom(
+                        snap.roomCode,
+                        snapshotMessage(if (snap.status == "FINISHED") "GAME_FINISHED" else "NUMBER_CALLED", snap.roomCode, null, snap)
+                    )
+                }
+            }
         }
     }
 

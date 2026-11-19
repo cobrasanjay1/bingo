@@ -60,7 +60,8 @@ fun HomeScreen(
     onGoToCreateRoom: () -> Unit,
     onGoToJoinRoom: () -> Unit,
     onGoToSettings: () -> Unit,
-    onPlayLocal: () -> Unit
+    onPlayLocal: () -> Unit,
+    onPlayNearby: () -> Unit = {}
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -110,7 +111,7 @@ fun HomeScreen(
                         )
                         Text(
                             text = "CALL • PLAY • WIN",
-                            fontSize = 7.sp,
+                            fontSize = 10.sp,
                             letterSpacing = 1.5.sp,
                             color = Color(0xFF656A78),
                             fontWeight = FontWeight.Bold
@@ -146,8 +147,8 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "1,284 PLAYERS ONLINE",
-                        fontSize = 9.sp,
+                        text = "PLAY WITH FRIENDS",
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = BingoLime,
                         letterSpacing = 1.sp
@@ -204,6 +205,14 @@ fun HomeScreen(
                     icon = Icons.AutoMirrored.Filled.ArrowForward
                 )
 
+                // Play nearby over Bluetooth / Wi-Fi Direct: no internet needed
+                BingoPrimaryButton(
+                    text = "PLAY NEARBY (NO INTERNET)",
+                    onClick = onPlayNearby,
+                    variant = BingoButtonVariant.SECONDARY,
+                    icon = Icons.Default.Person
+                )
+
                 // Play Local (Bot) option card
                 Row(
                     modifier = Modifier
@@ -235,7 +244,7 @@ fun HomeScreen(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(text = "PLAY LOCAL", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, color = Color.White)
-                        Text(text = "Quick match against Bingo Bot", fontSize = 8.sp, color = Color(0xFF898D9B))
+                        Text(text = "Quick match against Bingo Bot", fontSize = 10.sp, color = Color(0xFF898D9B))
                     }
 
                     Box(
@@ -243,7 +252,7 @@ fun HomeScreen(
                             .background(BingoPurple.copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp))
                             .padding(horizontal = 6.dp, vertical = 4.dp)
                     ) {
-                        Text(text = "BOT", fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB9AAFF))
+                        Text(text = "BOT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB9AAFF))
                     }
 
                     Spacer(modifier = Modifier.width(6.dp))

@@ -94,7 +94,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(13.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "DISPLAY NAME", fontSize = 8.sp, color = Color(0xFF737886), letterSpacing = 1.sp)
+                            Text(text = "DISPLAY NAME", fontSize = 10.sp, color = Color(0xFF737886), letterSpacing = 1.sp)
                             OutlinedTextField(
                                 value = state.playerName,
                                 onValueChange = onPlayerNameChange,
@@ -197,7 +197,7 @@ fun SettingsScreen(
 
                                 Text(
                                     text = themeName,
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isSelected) Color.White else Color(0xFF9296A3),
                                     modifier = Modifier.padding(top = 7.dp)
@@ -251,8 +251,8 @@ fun SettingsScreen(
                         .padding(top = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(text = "Version 1.4.2", fontSize = 8.sp, color = Color(0xFF6D7280))
-                    Text(text = "Made for game night.", fontSize = 8.sp, color = Color(0xFF6D7280))
+                    Text(text = "Version ${androidx.compose.ui.platform.LocalContext.current.let { c -> runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull() ?: "" }}", fontSize = 10.sp, color = Color(0xFF6D7280))
+                    Text(text = "Made for game night.", fontSize = 10.sp, color = Color(0xFF6D7280))
                 }
             }
         }
@@ -287,7 +287,7 @@ fun SettingLineItem(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(text = sub, fontSize = 8.sp, color = Color(0xFF747986))
+            Text(text = sub, fontSize = 10.sp, color = Color(0xFF747986))
         }
 
         action()

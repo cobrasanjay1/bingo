@@ -1,6 +1,10 @@
 package com.android.bingo.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import com.android.bingo.offline.NearbyService
+import com.android.bingo.ui.screens.NearbyScreen
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -18,6 +22,8 @@ fun BingoApp(
     viewModel: GameViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { viewModel.attachNearby(NearbyService(context.applicationContext)) }
 
     when (uiState.screenState) {
         GameScreenState.HOME -> {
@@ -30,7 +36,8 @@ fun BingoApp(
                 onPlayLocal = {
                     viewModel.selectGameMode(GameMode.LOCAL_BOTS)
                     viewModel.goToCardSetup()
-                }
+                },
+                onPlayNearby = viewModel::goToNearby
             )
         }
         GameScreenState.CREATE_ROOM -> {
@@ -59,7 +66,8 @@ fun BingoApp(
                 onBack = viewModel::backToHome,
                 onGoToCardSetup = viewModel::goToCardSetup,
                 onStartGame = viewModel::startGame,
-                onLeaveRoom = viewModel::backToHome
+                onLeaveRoom = viewModel::backToHome,
+                onDismissError = viewModel::dismissError
             )
         }
         GameScreenState.CARD_SETUP -> {
@@ -78,7 +86,9 @@ fun BingoApp(
         GameScreenState.PLAYING -> {
             GameScreen(
                 state = uiState,
-                onCallNumber = viewModel::callNumber
+                onCallNumber = viewModel::callNumber,
+                onLeave = viewModel::backToHome,
+                onDismissError = viewModel::dismissError
             )
         }
         GameScreenState.FINISHED -> {
@@ -86,6 +96,17 @@ fun BingoApp(
                 state = uiState,
                 onPlayAgain = viewModel::restartGame,
                 onBackToHome = viewModel::backToHome
+            )
+        }
+        GameScreenState.NEARBY -> {
+            NearbyScreen(
+                state = uiState,
+                onBack = viewModel::backToHome,
+                onPlayerNameChange = viewModel::updatePlayerName,
+                onHost = viewModel::hostNearbyRoom,
+                onSearch = viewModel::searchNearbyGames,
+                onJoin = viewModel::joinNearbyHost,
+                onDismissError = viewModel::dismissError
             )
         }
         GameScreenState.SETTINGS -> {

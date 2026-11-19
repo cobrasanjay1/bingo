@@ -12,12 +12,15 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.websocket.WebSockets
-import io.ktor.client.plugins.websocket.webSocketSession
+import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
@@ -27,10 +30,14 @@ import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class BingoApiClient(
     baseUrl: String = "https://bingo-q0ln.onrender.com"
@@ -46,20 +53,37 @@ class BingoApiClient(
         install(ContentNegotiation) {
             json(json)
         }
-        install(WebSockets)
+        install(WebSockets) {
+            pingInterval = 15_000
+        }
+        // Render's free tier can take ~50s to wake up; the defaults (15s) fail first try.
+        install(HttpTimeout) {
+            requestTimeoutMillis = 70_000
+            connectTimeoutMillis = 30_000
+            socketTimeoutMillis = 70_000
+        }
+    }
+
+    private suspend fun HttpResponse.fail(fallback: String): Nothing {
+        val serverMessage = runCatching {
+            json.parseToJsonElement(bodyAsText()).jsonObject["error"]?.jsonPrimitive?.content
+        }.getOrNull()
+        error(serverMessage ?: "$fallback (HTTP ${status.value})")
     }
 
     suspend fun createRoom(
         displayName: String,
         includeDiagonals: Boolean = true,
-        tieMode: String = "ALLOW_CO_WINNERS"
+        tieMode: String = "ALLOW_CO_WINNERS",
+        maxPlayers: Int = 5,
+        turnSeconds: Int = 30
     ): Result<CreateRoomResponse> = runCatching {
         val res = client.post("$serverUrl/api/rooms") {
             contentType(ContentType.Application.Json)
-            setBody(CreateRoomRequest(displayName, includeDiagonals, tieMode))
+            setBody(CreateRoomRequest(displayName, includeDiagonals, tieMode, maxPlayers, turnSeconds))
         }
         if (!res.status.isSuccess()) {
-            error("Server Error (${res.status}): Please check your Server URL.")
+            res.fail("Please check your Server URL.")
         }
         res.body()
     }
@@ -73,7 +97,7 @@ class BingoApiClient(
             setBody(JoinRoomRequest(displayName))
         }
         if (!res.status.isSuccess()) {
-            error("Server Error (${res.status}): Room not found or unable to join.")
+            res.fail("Room not found or unable to join.")
         }
         res.body()
     }
@@ -81,7 +105,7 @@ class BingoApiClient(
     suspend fun getRoomSnapshot(roomCode: String): Result<RoomSnapshot> = runCatching {
         val res = client.get("$serverUrl/api/rooms/${roomCode.uppercase()}")
         if (!res.status.isSuccess()) {
-            error("Server Error (${res.status}): Failed to fetch room.")
+            res.fail("Failed to fetch room.")
         }
         res.body()
     }
@@ -97,7 +121,7 @@ class BingoApiClient(
             setBody(LockCardRequest(cardCells))
         }
         if (!res.status.isSuccess()) {
-            error("Server Error (${res.status}): Failed to lock card.")
+            res.fail("Failed to lock card.")
         }
     }
 
@@ -109,7 +133,7 @@ class BingoApiClient(
             header("X-Player-ID", hostPlayerId)
         }
         if (!res.status.isSuccess()) {
-            error("Server Error (${res.status}): Failed to start game.")
+            res.fail("Failed to start game.")
         }
         res.body()
     }
@@ -125,15 +149,17 @@ class BingoApiClient(
             setBody(CallNumberRequest(number))
         }
         if (!res.status.isSuccess()) {
-            error("Server Error (${res.status}): Failed to call number.")
+            res.fail("Failed to call number.")
         }
         res.body()
     }
 
+    /** Connects and keeps reconnecting (with back-off) until the returned Job is cancelled. */
     fun connectWebSocket(
         scope: CoroutineScope,
         roomCode: String,
         playerId: String,
+        onConnection: (Boolean) -> Unit = {},
         onMessage: (WsMessage) -> Unit
     ): Job {
         val wsProtocol = if (serverUrl.startsWith("https")) "wss" else "ws"
@@ -141,19 +167,27 @@ class BingoApiClient(
         val wsUrl = "$wsProtocol://$cleanHost/ws/rooms/${roomCode.uppercase()}?playerId=$playerId"
 
         return scope.launch(Dispatchers.IO) {
-            try {
-                val session = client.webSocketSession(wsUrl)
-                for (frame in session.incoming) {
-                    if (frame is Frame.Text) {
-                        val text = frame.readText()
-                        val msg = json.decodeFromString<WsMessage>(text)
-                        onMessage(msg)
+            var attempt = 0
+            while (isActive) {
+                try {
+                    client.webSocket(wsUrl) {
+                        attempt = 0
+                        onConnection(true)
+                        for (frame in incoming) {
+                            if (frame is Frame.Text) {
+                                runCatching { json.decodeFromString<WsMessage>(frame.readText()) }
+                                    .onSuccess(onMessage)
+                            }
+                        }
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // fall through to reconnect
                 }
-            } catch (e: ClosedReceiveChannelException) {
-                // Connection closed normally
-            } catch (e: Exception) {
-                // Error handling
+                onConnection(false)
+                delay(minOf(1000L shl attempt.coerceAtMost(4), 10_000L))
+                attempt++
             }
         }
     }

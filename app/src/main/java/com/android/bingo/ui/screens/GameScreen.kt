@@ -60,7 +60,9 @@ import com.android.bingo.ui.components.BingoPrimaryButton
 import com.android.bingo.ui.components.PlayerAvatar
 import com.android.bingo.ui.components.WordProgressDisplay
 import com.android.bingo.ui.theme.BingoBackground
+import com.android.bingo.ui.components.ErrorBanner
 import com.android.bingo.ui.theme.BingoBorder
+import com.android.bingo.ui.theme.BingoDanger
 import com.android.bingo.ui.theme.BingoElevated
 import com.android.bingo.ui.theme.BingoLime
 import com.android.bingo.ui.theme.BingoMuted
@@ -71,18 +73,39 @@ import com.android.bingo.ui.theme.BingoSurface
 @Composable
 fun GameScreen(
     state: GameUiState,
-    onCallNumber: (Int) -> Unit
+    onCallNumber: (Int) -> Unit,
+    onLeave: () -> Unit = {},
+    onDismissError: () -> Unit = {}
 ) {
-    val humanPlayer = state.players.firstOrNull { !it.isBot } ?: state.players.firstOrNull { it.id == state.myPlayerId }
+    // In networked games every player is non-bot, so "first non-bot" is NOT necessarily me.
+    val humanPlayer = state.me
+    var showLeaveDialog by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler { showLeaveDialog = true }
+    if (showLeaveDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showLeaveDialog = false },
+            title = { Text("Leave game?") },
+            text = { Text("You will leave the current match.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showLeaveDialog = false; onLeave() }) { Text("Leave") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showLeaveDialog = false }) { Text("Stay") }
+            }
+        )
+    }
     val opponents = state.players.filter { it.id != humanPlayer?.id }
     val currentPlayer = state.currentPlayer
     var selectedNumberToCall by remember { mutableStateOf<Int?>(null) }
+    // A selection made on one turn must not leak into the next.
+    androidx.compose.runtime.LaunchedEffect(state.currentTurnIndex, state.callHistory.size) { selectedNumberToCall = null }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = BingoBackground
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
+            ErrorBanner(message = state.errorMessage, onDismiss = onDismissError)
             // Game Top Header
             Row(
                 modifier = Modifier
@@ -94,13 +117,17 @@ fun GameScreen(
             ) {
                 Column {
                     Text(
-                        text = if (state.gameMode == GameMode.LOCAL_BOTS) "MODE" else "ROOM",
-                        fontSize = 7.sp,
+                        text = if (state.gameMode == GameMode.ONLINE_MULTIPLAYER) "ROOM" else "MODE",
+                        fontSize = 10.sp,
                         color = Color(0xFF666B78),
                         letterSpacing = 1.sp
                     )
                     Text(
-                        text = if (state.gameMode == GameMode.LOCAL_BOTS) "LOCAL" else state.roomCode.ifEmpty { "K7M2Q" },
+                        text = when (state.gameMode) {
+                            GameMode.LOCAL_BOTS -> "VS BOTS"
+                            GameMode.NEARBY -> "NEARBY"
+                            GameMode.ONLINE_MULTIPLAYER -> state.roomCode
+                        },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -113,19 +140,24 @@ fun GameScreen(
                         modifier = Modifier
                             .size(5.dp)
                             .clip(CircleShape)
-                            .background(BingoSuccess)
+                            .background(if (state.connected) BingoSuccess else BingoDanger)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (state.gameMode == GameMode.LOCAL_BOTS) "OFFLINE" else "LIVE",
-                        fontSize = 8.sp,
+                        text = when {
+                            state.gameMode == GameMode.LOCAL_BOTS -> "OFFLINE"
+                            !state.connected -> "RECONNECTING"
+                            state.gameMode == GameMode.NEARBY -> "NEARBY"
+                            else -> "LIVE"
+                        },
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = BingoSuccess
+                        color = if (state.connected) BingoSuccess else BingoDanger
                     )
                 }
 
-                IconButton(onClick = {}, modifier = Modifier.size(35.dp)) {
-                    Icon(imageVector = Icons.Default.MoreVert, contentDescription = null, tint = Color.White)
+                IconButton(onClick = { showLeaveDialog = true }, modifier = Modifier.size(35.dp)) {
+                    Icon(imageVector = Icons.Default.MoreVert, contentDescription = "Leave game", tint = Color.White)
                 }
             }
 
@@ -160,7 +192,7 @@ fun GameScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (isMyTurn) "YOUR TURN" else "${currentPlayer?.name?.uppercase() ?: "OPPONENT"}'S TURN",
-                            fontSize = 8.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (isMyTurn) BingoLime else Color(0xFFA58CFF),
                             letterSpacing = 1.sp
@@ -207,7 +239,7 @@ fun GameScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text(text = "YOUR PROGRESS", fontSize = 7.sp, color = Color(0xFF686D79), letterSpacing = 1.sp)
+                        Text(text = "YOUR PROGRESS", fontSize = 10.sp, color = Color(0xFF686D79), letterSpacing = 1.sp)
                         Text(text = "${humanPlayer?.completedLineCount ?: 0} of 5 lines", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                     WordProgressDisplay(completedLineCount = humanPlayer?.completedLineCount ?: 0)
@@ -316,7 +348,7 @@ fun GameScreen(
                                     PlayerAvatar(playerIndex = index + 1, size = 30.dp)
                                     Spacer(modifier = Modifier.width(7.dp))
                                     Column {
-                                        Text(text = opp.name, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        Text(text = opp.name, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                         WordProgressDisplay(completedLineCount = opp.completedLineCount, isCompact = true)
                                     }
                                     if (opp.isBot) {
@@ -327,7 +359,7 @@ fun GameScreen(
                                                 .background(BingoPurple.copy(alpha = 0.15f))
                                                 .padding(horizontal = 6.dp, vertical = 4.dp)
                                         ) {
-                                            Text(text = "BOT", fontSize = 7.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB6A5FF))
+                                            Text(text = "BOT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB6A5FF))
                                         }
                                     }
                                 }
@@ -355,47 +387,49 @@ fun GameScreen(
                             Text(text = "${state.uncalledNumbers.size} available", fontSize = 10.sp, color = Color(0xFF777C8B))
                         }
 
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(9),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(110.dp)
-                                .padding(vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        // Plain rows instead of a fixed-height lazy grid: 25 chips need 3 rows and the
+                        // old 110.dp box clipped the last row on most screens.
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            items((1..25).toList()) { num ->
-                                val isCalled = num in state.callHistory
-                                val isSelected = selectedNumberToCall == num
-
-                                Box(
-                                    modifier = Modifier
-                                        .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(
-                                            when {
-                                                isSelected -> BingoLime
-                                                isCalled -> Color(0xFF1E2028)
-                                                else -> Color(0xFF282B35)
-                                            }
-                                        )
-                                        .border(1.dp, if (isSelected) BingoLime else Color.White.copy(alpha = 0.08f), RoundedCornerShape(7.dp))
-                                        .clickable(enabled = state.isHumanTurn && !isCalled) {
-                                            selectedNumberToCall = num
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "$num",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = when {
-                                            isSelected -> Color(0xFF12140F)
-                                            isCalled -> Color.White.copy(alpha = 0.22f)
-                                            else -> Color.White
-                                        },
-                                        textDecoration = if (isCalled) TextDecoration.LineThrough else TextDecoration.None
-                                    )
+                            (1..25).chunked(9).forEach { rowNumbers ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    rowNumbers.forEach { num ->
+                                        val isCalled = num in state.callHistory
+                                        val isSelected = selectedNumberToCall == num
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .aspectRatio(1f)
+                                                .clip(RoundedCornerShape(7.dp))
+                                                .background(
+                                                    when {
+                                                        isSelected -> BingoLime
+                                                        isCalled -> Color(0xFF1E2028)
+                                                        else -> Color(0xFF282B35)
+                                                    }
+                                                )
+                                                .border(1.dp, if (isSelected) BingoLime else Color.White.copy(alpha = 0.08f), RoundedCornerShape(7.dp))
+                                                .clickable(enabled = state.isHumanTurn && !isCalled) {
+                                                    selectedNumberToCall = num
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "$num",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = when {
+                                                    isSelected -> Color(0xFF12140F)
+                                                    isCalled -> Color.White.copy(alpha = 0.22f)
+                                                    else -> Color.White
+                                                },
+                                                textDecoration = if (isCalled) TextDecoration.LineThrough else TextDecoration.None
+                                            )
+                                        }
+                                    }
+                                    repeat(9 - rowNumbers.size) { Spacer(modifier = Modifier.weight(1f)) }
                                 }
                             }
                         }
@@ -425,7 +459,7 @@ fun GameScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(text = "Call history", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text(text = "Latest", fontSize = 8.sp, color = Color(0xFF737886))
+                            Text(text = "Latest", fontSize = 10.sp, color = Color(0xFF737886))
                         }
 
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {

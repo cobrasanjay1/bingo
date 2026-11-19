@@ -32,7 +32,8 @@ class GameViewModelTest {
     @Test
     fun testInitialStateAndSettingsUpdate() {
         val viewModel = GameViewModel()
-        assertEquals("Alex", viewModel.uiState.value.playerName)
+        assertEquals("", viewModel.uiState.value.playerName)
+        assertEquals("Player", viewModel.uiState.value.resolvedName)
         assertEquals(3, viewModel.uiState.value.botCount)
         assertTrue(viewModel.uiState.value.includeDiagonals)
 

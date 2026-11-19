@@ -97,7 +97,7 @@ fun CardSetupScreen(
                     ) {
                         Text(
                             text = if (isLocal) "VS BOT" else "2 of 2",
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = BingoLime
                         )
@@ -220,11 +220,11 @@ fun CardSetupScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(imageVector = Icons.Default.Refresh, contentDescription = null, tint = BingoLime, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "SHUFFLE", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = BingoLime)
+                            Text(text = "SHUFFLE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = BingoLime)
                         }
                     }
 
-                    Text(text = "or tap 2 numbers to swap", fontSize = 9.sp, color = Color(0xFF686C79))
+                    Text(text = "or tap 2 numbers to swap", fontSize = 11.sp, color = Color(0xFF686C79))
                 }
 
                 // Setup Note Card
@@ -241,7 +241,7 @@ fun CardSetupScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(text = "Your card stays private", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDDD7FF))
-                        Text(text = "Opponents can only see your BINGO progress.", fontSize = 8.sp, color = Color(0xFF817B9B))
+                        Text(text = "Opponents can only see your BINGO progress.", fontSize = 10.sp, color = Color(0xFF817B9B))
                     }
                 }
 

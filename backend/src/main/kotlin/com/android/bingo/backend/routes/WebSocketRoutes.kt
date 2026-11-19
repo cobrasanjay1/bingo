@@ -45,6 +45,7 @@ fun Route.webSocketRoutes() {
 
             for (frame in incoming) {
                 if (frame is Frame.Text) {
+                  try {
                     val text = frame.readText()
                     val msg = json.decodeFromString<WsMessage>(text)
 
@@ -76,18 +77,28 @@ fun Route.webSocketRoutes() {
                             }
                         }
                     }
+                  } catch (e: ClosedReceiveChannelException) {
+                    throw e
+                  } catch (e: Exception) {
+                    send(Frame.Text(json.encodeToString(WsMessage(
+                        type = "ERROR",
+                        payload = json.encodeToString(ErrorPayload(e.message ?: "Request failed"))
+                    ))))
+                  }
                 }
             }
         } catch (e: ClosedReceiveChannelException) {
             // Client disconnected
         } catch (e: Exception) {
-            val errorMsg = WsMessage(
-                type = "ERROR",
-                payload = json.encodeToString(ErrorPayload(e.message ?: "Unknown error"))
-            )
-            send(Frame.Text(json.encodeToString(errorMsg)))
+            runCatching {
+                send(Frame.Text(json.encodeToString(WsMessage(
+                    type = "ERROR",
+                    payload = json.encodeToString(ErrorPayload(e.message ?: "Unknown error"))
+                ))))
+            }
         } finally {
             sessions.remove(this)
+            if (sessions.isEmpty()) roomSessions.remove(code, sessions)
         }
     }
 }

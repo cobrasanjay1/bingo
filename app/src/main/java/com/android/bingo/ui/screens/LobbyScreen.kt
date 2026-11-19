@@ -44,9 +44,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.bingo.ui.GameMode
 import com.android.bingo.ui.GameUiState
-import com.android.bingo.ui.components.AppHeader
 import com.android.bingo.ui.components.BingoButtonVariant
+import com.android.bingo.ui.components.ErrorBanner
+import com.android.bingo.ui.components.AppHeader
 import com.android.bingo.ui.components.BingoPrimaryButton
 import com.android.bingo.ui.components.PlayerAvatar
 import com.android.bingo.ui.theme.BingoBackground
@@ -64,8 +66,11 @@ fun LobbyScreen(
     onBack: () -> Unit,
     onGoToCardSetup: () -> Unit,
     onStartGame: () -> Unit,
-    onLeaveRoom: () -> Unit
+    onLeaveRoom: () -> Unit,
+    onDismissError: () -> Unit = {}
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val isNearby = state.gameMode == GameMode.NEARBY
     val clipboardManager = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
 
@@ -75,6 +80,7 @@ fun LobbyScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             AppHeader(title = "Game Lobby", onBack = onBack)
+            ErrorBanner(message = state.errorMessage, onDismiss = onDismissError)
 
             Column(
                 modifier = Modifier
@@ -99,23 +105,30 @@ fun LobbyScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "ROOM CODE",
-                            fontSize = 9.sp,
+                            text = if (isNearby) "NEARBY GAME" else "ROOM CODE",
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFF8F94A3),
                             letterSpacing = 1.6.sp
                         )
 
                         Text(
-                            text = state.roomCode.ifEmpty { "K7M2Q" },
-                            fontSize = 34.sp,
+                            text = if (isNearby) (state.players.firstOrNull { it.isHost }?.name ?: "Hosting") else state.roomCode,
+                            fontSize = if (isNearby) 24.sp else 34.sp,
                             fontWeight = FontWeight.Bold,
                             color = BingoLime,
                             letterSpacing = 7.sp,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
 
-                        Row(
+                        if (isNearby) {
+                            Text(
+                                text = if (state.isHost) "Friends nearby: Play > Nearby > Join" else "Connected over Bluetooth / Wi-Fi",
+                                fontSize = 11.sp,
+                                color = Color(0xFF8F94A3),
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                        } else Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(top = 10.dp)
                         ) {
@@ -142,7 +155,7 @@ fun LobbyScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = if (copied) "COPIED" else "COPY",
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color.White
                                     )
@@ -155,13 +168,20 @@ fun LobbyScreen(
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(Color.White.copy(alpha = 0.06f))
                                     .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(android.content.Intent.EXTRA_TEXT, "Join my Bingo game! Room code: ${state.roomCode}")
+                                        }
+                                        context.startActivity(android.content.Intent.createChooser(send, "Share room code"))
+                                    }
                                     .padding(horizontal = 14.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(imageVector = Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(text = "SHARE", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                    Text(text = "SHARE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                                 }
                             }
                         }
@@ -214,18 +234,25 @@ fun LobbyScreen(
                                                 .background(BingoSuccess)
                                         )
                                         Spacer(modifier = Modifier.width(5.dp))
-                                        Text(text = "Ready to play", fontSize = 10.sp, color = BingoMuted)
+                                        Text(
+                                            text = when {
+                                                player.cardLocked -> "Ready to play"
+                                                else -> "Choosing card..."
+                                            },
+                                            fontSize = 10.sp,
+                                            color = BingoMuted
+                                        )
                                     }
                                 }
 
-                                if (index == 0) {
+                                if (player.isHost) {
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(7.dp))
                                             .background(BingoLime.copy(alpha = 0.1f))
                                             .padding(horizontal = 7.dp, vertical = 5.dp)
                                     ) {
-                                        Text(text = "HOST", fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, color = BingoLime)
+                                        Text(text = "HOST", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = BingoLime)
                                     }
                                 }
                             }
@@ -252,7 +279,7 @@ fun LobbyScreen(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(text = "Waiting for player...", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.55f))
-                                    Text(text = "Share the room code to invite", fontSize = 10.sp, color = BingoMuted)
+                                    Text(text = if (isNearby) "Ask a friend to tap Join nearby" else "Share the room code to invite", fontSize = 10.sp, color = BingoMuted)
                                 }
                             }
                         }
@@ -275,7 +302,7 @@ fun LobbyScreen(
                         Spacer(modifier = Modifier.width(7.dp))
                         Column {
                             Text(text = "Up to ${state.maxPlayers}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFA1A5B1))
-                            Text(text = "PLAYERS", fontSize = 7.sp, color = Color(0xFF666B79), fontWeight = FontWeight.Bold)
+                            Text(text = "PLAYERS", fontSize = 10.sp, color = Color(0xFF666B79), fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -284,7 +311,7 @@ fun LobbyScreen(
                         Spacer(modifier = Modifier.width(7.dp))
                         Column {
                             Text(text = "${state.turnDurationSeconds} sec", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFA1A5B1))
-                            Text(text = "PER TURN", fontSize = 7.sp, color = Color(0xFF666B79), fontWeight = FontWeight.Bold)
+                            Text(text = "PER TURN", fontSize = 10.sp, color = Color(0xFF666B79), fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -293,7 +320,7 @@ fun LobbyScreen(
                         Spacer(modifier = Modifier.width(7.dp))
                         Column {
                             Text(text = if (state.includeDiagonals) "On" else "Off", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFA1A5B1))
-                            Text(text = "DIAGONALS", fontSize = 7.sp, color = Color(0xFF666B79), fontWeight = FontWeight.Bold)
+                            Text(text = "DIAGONALS", fontSize = 10.sp, color = Color(0xFF666B79), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -305,14 +332,15 @@ fun LobbyScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "🟢 Everyone's here? Start when ready.",
-                        fontSize = 10.sp,
+                        text = if (state.isHost) "Everyone's here? Start when ready." else "Waiting for the host to start...",
+                        fontSize = 11.sp,
                         color = Color(0xFF8A8E9C)
                     )
 
                     BingoPrimaryButton(
-                        text = "START GAME",
+                        text = if (state.isHost) "START GAME" else "CHANGE MY CARD",
                         onClick = onGoToCardSetup,
+                        variant = if (state.isHost) BingoButtonVariant.PRIMARY else BingoButtonVariant.SECONDARY,
                         icon = Icons.Default.ChevronRight
                     )
 

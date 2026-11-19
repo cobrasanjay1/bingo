@@ -96,7 +96,7 @@ fun ResultScreen(
 
                 Text(
                     text = "WE HAVE A WINNER!",
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = BingoLime,
                     letterSpacing = 2.sp
@@ -158,7 +158,7 @@ fun ResultScreen(
                             horizontalArrangement = Arrangement.SpaceAround
                         ) {
                             listOf("B", "I", "N", "G", "O").forEach { l ->
-                                Text(text = l, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = BingoLime, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                                Text(text = l, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = BingoLime, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                             }
                         }
 
@@ -180,7 +180,7 @@ fun ResultScreen(
                                         .border(0.5.dp, BingoLime.copy(alpha = 0.3f), RoundedCornerShape(5.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(text = "$n", fontSize = 7.sp, color = BingoLime, fontWeight = FontWeight.Bold)
+                                    Text(text = "$n", fontSize = 10.sp, color = BingoLime, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -227,10 +227,10 @@ fun ResultScreen(
                                 PlayerAvatar(playerIndex = index, size = 30.dp)
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(text = player.name, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                    Text(text = "${player.completedLineCount} lines", fontSize = 7.sp, color = Color(0xFF737784))
+                                    Text(text = "${player.completedLineCount} lines", fontSize = 10.sp, color = Color(0xFF737784))
                                 }
                                 if (isWinner || index == 0) {
-                                    Text(text = "WINNER", fontSize = 7.sp, fontWeight = FontWeight.ExtraBold, color = BingoLime)
+                                    Text(text = "WINNER", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = BingoLime)
                                 }
                             }
                         }

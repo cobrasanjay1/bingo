@@ -23,7 +23,9 @@ object GameService {
     fun createRoom(
         hostName: String,
         includeDiagonals: Boolean = true,
-        tieMode: String = "ALLOW_CO_WINNERS"
+        tieMode: String = "ALLOW_CO_WINNERS",
+        maxPlayers: Int = 5,
+        turnSeconds: Int = 30
     ): Pair<String, String> { // Returns Pair(roomCode, hostPlayerId)
         val roomId = UUID.randomUUID().toString()
         val hostPlayerId = UUID.randomUUID().toString()
@@ -33,8 +35,8 @@ object GameService {
         DatabaseFactory.query { conn ->
             val roomStmt = conn.prepareStatement(
                 """
-                INSERT INTO rooms (id, code, host_player_id, status, include_diagonals, tie_mode, created_at, updated_at)
-                VALUES (?, ?, ?, 'LOBBY', ?, ?, ?, ?)
+                INSERT INTO rooms (id, code, host_player_id, status, include_diagonals, tie_mode, max_players, turn_seconds, created_at, updated_at)
+                VALUES (?, ?, ?, 'LOBBY', ?, ?, ?, ?, ?, ?)
                 """.trimIndent()
             )
             roomStmt.setString(1, roomId)
@@ -42,8 +44,10 @@ object GameService {
             roomStmt.setString(3, hostPlayerId)
             roomStmt.setBoolean(4, includeDiagonals)
             roomStmt.setString(5, tieMode)
-            roomStmt.setTimestamp(6, now)
-            roomStmt.setTimestamp(7, now)
+            roomStmt.setInt(6, maxPlayers.coerceIn(2, 5))
+            roomStmt.setInt(7, turnSeconds.coerceIn(10, 90))
+            roomStmt.setTimestamp(8, now)
+            roomStmt.setTimestamp(9, now)
             roomStmt.executeUpdate()
 
             val playerStmt = conn.prepareStatement(
@@ -66,7 +70,7 @@ object GameService {
 
     fun joinRoom(code: String, displayName: String): String { // Returns playerId
         return DatabaseFactory.query { conn ->
-            val roomStmt = conn.prepareStatement("SELECT id, status FROM rooms WHERE code = ?")
+            val roomStmt = conn.prepareStatement("SELECT id, status, max_players FROM rooms WHERE code = ? FOR UPDATE")
             roomStmt.setString(1, code.uppercase())
             val roomRs = roomStmt.executeQuery()
             if (!roomRs.next()) {
@@ -78,13 +82,15 @@ object GameService {
                 throw IllegalStateException("Cannot join room in '$status' state.")
             }
 
-            val countStmt = conn.prepareStatement("SELECT COUNT(*) FROM players WHERE room_id = ?")
+            val maxPlayers = roomRs.getInt("max_players")
+            val countStmt = conn.prepareStatement("SELECT COUNT(*), COALESCE(MAX(join_order), 0) FROM players WHERE room_id = ?")
             countStmt.setString(1, roomId)
             val countRs = countStmt.executeQuery()
             countRs.next()
             val playerCount = countRs.getInt(1)
-            if (playerCount >= 5) {
-                throw IllegalStateException("Room is full (max 5 players).")
+            val lastJoinOrder = countRs.getInt(2)
+            if (playerCount >= maxPlayers) {
+                throw IllegalStateException("Room is full (max $maxPlayers players).")
             }
 
             val playerId = UUID.randomUUID().toString()
@@ -100,7 +106,7 @@ object GameService {
             playerStmt.setString(2, roomId)
             playerStmt.setString(3, displayName)
             playerStmt.setString(4, playerId)
-            playerStmt.setInt(5, playerCount + 1)
+            playerStmt.setInt(5, lastJoinOrder + 1)
             playerStmt.setTimestamp(6, now)
             playerStmt.setTimestamp(7, now)
             playerStmt.executeUpdate()
@@ -117,6 +123,13 @@ object GameService {
         val cardJson = json.encodeToString(cardCells)
 
         DatabaseFactory.query { conn ->
+            val check = conn.prepareStatement(
+                "SELECT r.status FROM players p JOIN rooms r ON r.id = p.room_id WHERE p.id = ?"
+            )
+            check.setString(1, playerId)
+            val rs = check.executeQuery()
+            if (!rs.next()) throw IllegalArgumentException("Unknown player.")
+            if (rs.getString(1) != "LOBBY") throw IllegalStateException("Cards are locked once the game starts.")
             val stmt = conn.prepareStatement("UPDATE players SET card = ?, card_locked = TRUE WHERE id = ?")
             stmt.setString(1, cardJson)
             stmt.setString(2, playerId)
@@ -126,7 +139,7 @@ object GameService {
 
     fun startGame(roomCode: String, hostPlayerId: String) {
         DatabaseFactory.query { conn ->
-            val roomStmt = conn.prepareStatement("SELECT id, host_player_id, status FROM rooms WHERE code = ?")
+            val roomStmt = conn.prepareStatement("SELECT id, host_player_id, status, turn_seconds FROM rooms WHERE code = ? FOR UPDATE")
             roomStmt.setString(1, roomCode.uppercase())
             val roomRs = roomStmt.executeQuery()
             if (!roomRs.next()) throw IllegalArgumentException("Room not found.")
@@ -134,6 +147,8 @@ object GameService {
             val roomId = roomRs.getString("id")
             val actualHost = roomRs.getString("host_player_id")
             if (actualHost != hostPlayerId) throw IllegalStateException("Only the host can start the game.")
+            if (roomRs.getString("status") != "LOBBY") throw IllegalStateException("Game already started.")
+            val turnSeconds = roomRs.getInt("turn_seconds")
 
             val playersStmt = conn.prepareStatement("SELECT id, card_locked FROM players WHERE room_id = ? ORDER BY join_order ASC")
             playersStmt.setString(1, roomId)
@@ -159,7 +174,7 @@ object GameService {
             if (playerList.size < 2) throw IllegalStateException("At least 2 players are required to start.")
 
             val firstTurnPlayerId = playerList.first()
-            val deadline = Timestamp(System.currentTimeMillis() + 30_000)
+            val deadline = Timestamp(System.currentTimeMillis() + turnSeconds * 1000L)
 
             val updateStmt = conn.prepareStatement(
                 """
@@ -187,6 +202,7 @@ object GameService {
             val status = roomRs.getString("status")
             val currentTurnId = roomRs.getString("current_turn_player_id")
             val includeDiagonals = roomRs.getBoolean("include_diagonals")
+            val turnSeconds = roomRs.getInt("turn_seconds")
 
             if (status != "PLAYING") throw IllegalStateException("Game is not in PLAYING state.")
             if (callerPlayerId != null && callerPlayerId != currentTurnId) {
@@ -283,7 +299,7 @@ object GameService {
                 val currentIndex = playerIds.indexOf(currentTurnId)
                 val nextIndex = if (currentIndex != -1) (currentIndex + 1) % playerIds.size else 0
                 nextTurnId = playerIds[nextIndex]
-                nextDeadline = Timestamp(System.currentTimeMillis() + 30_000)
+                nextDeadline = Timestamp(System.currentTimeMillis() + turnSeconds * 1000L)
             }
 
             val updateRoomStmt = conn.prepareStatement(
@@ -301,6 +317,27 @@ object GameService {
             updateRoomStmt.executeUpdate()
 
             getRoomSnapshotInternal(conn, roomId)
+        }
+    }
+
+    /** Auto-plays a random uncalled number for every room whose turn timer has run out. */
+    fun expireTurns(): List<RoomSnapshot> {
+        val expired = DatabaseFactory.query { conn ->
+            val stmt = conn.prepareStatement(
+                "SELECT code FROM rooms WHERE status = 'PLAYING' AND turn_deadline IS NOT NULL AND turn_deadline < ?"
+            )
+            stmt.setTimestamp(1, Timestamp(System.currentTimeMillis()))
+            val rs = stmt.executeQuery()
+            val codes = mutableListOf<String>()
+            while (rs.next()) codes.add(rs.getString(1))
+            codes
+        }
+        return expired.mapNotNull { code ->
+            runCatching {
+                val called = getRoomSnapshot(code).callHistory.toSet()
+                val pick = (1..25).filter { it !in called }.randomOrNull() ?: return@runCatching null
+                processCall(code, null, pick)
+            }.getOrNull()
         }
     }
 
@@ -328,6 +365,8 @@ object GameService {
         val hostPlayerId = roomRs.getString("host_player_id")
         val currentTurnId = roomRs.getString("current_turn_player_id")
         val deadlineTs = roomRs.getTimestamp("turn_deadline")
+        val maxPlayers = roomRs.getInt("max_players")
+        val turnSeconds = roomRs.getInt("turn_seconds")
 
         val playersStmt = conn.prepareStatement("SELECT * FROM players WHERE room_id = ? ORDER BY join_order ASC")
         playersStmt.setString(1, roomId)
@@ -378,7 +417,15 @@ object GameService {
             turnDeadlineEpochMs = deadlineTs?.time,
             players = publicPlayers,
             callHistory = history,
-            winners = winnerIds
+            // Single-winner mode: if several players finish on the same call, the earliest joiner wins.
+            winners = when {
+                status != "FINISHED" -> emptyList()
+                tieMode != "ALLOW_CO_WINNERS" -> winnerIds.take(1)
+                else -> winnerIds
+            },
+            maxPlayers = maxPlayers,
+            turnSeconds = turnSeconds,
+            serverTimeEpochMs = System.currentTimeMillis()
         )
     }
 

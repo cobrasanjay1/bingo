@@ -11,9 +11,13 @@ data class LocalPlayer(
     val isBot: Boolean,
     val card: Card,
     val markedNumbers: Set<Int> = emptySet(),
-    val completedLines: Set<LineId> = emptySet()
+    val completedLines: Set<LineId> = emptySet(),
+    /** Online/nearby opponents: the server only tells us how many lines they have, not which. */
+    val serverLineCount: Int? = null,
+    val isHost: Boolean = false,
+    val cardLocked: Boolean = true
 ) {
-    val completedLineCount: Int get() = completedLines.size
+    val completedLineCount: Int get() = serverLineCount ?: completedLines.size
     val bingoLetters: String get() = lettersCrossed(completedLineCount)
     val isWinnerPlayer: Boolean get() = isWinner(completedLineCount)
 }
