@@ -57,7 +57,7 @@ fun ResultScreen(
 ) {
     val winnersText = when {
         state.winners.size == 1 -> "${state.winners.first().name} wins!"
-        state.winners.size > 1 -> "${state.winners.first().name} & co-winners win!"
+        state.winners.size > 1 -> "Co-Winners: ${state.winners.joinToString(" & ") { it.name }}"
         else -> "Game Complete!"
     }
 
@@ -229,7 +229,7 @@ fun ResultScreen(
                                     Text(text = player.name, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                     Text(text = "${player.completedLineCount} lines", fontSize = 10.sp, color = Color(0xFF737784))
                                 }
-                                if (isWinner || index == 0) {
+                                if (isWinner) {
                                     Text(text = "WINNER", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = BingoLime)
                                 }
                             }
