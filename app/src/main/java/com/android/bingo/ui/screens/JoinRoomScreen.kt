@@ -1,5 +1,7 @@
 package com.android.bingo.ui.screens
 
+import android.bluetooth.BluetoothAdapter
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -46,7 +48,6 @@ import com.android.bingo.offline.NearbyService
 import com.android.bingo.ui.GameUiState
 import com.android.bingo.ui.NearbyHost
 import com.android.bingo.ui.components.AppHeader
-import com.android.bingo.ui.components.BingoButtonVariant
 import com.android.bingo.ui.components.BingoField
 import com.android.bingo.ui.components.BingoPrimaryButton
 import com.android.bingo.ui.theme.BingoMuted
@@ -70,16 +71,26 @@ fun JoinRoomScreen(
     var selectedTab by remember { mutableStateOf(JoinTab.ONLINE_CODE) }
     var pendingSearch by remember { mutableStateOf(false) }
 
+    val btLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {}
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
         if (pendingSearch && result.values.all { it }) {
             pendingSearch = false
+            if (!NearbyService.isBluetoothEnabled(context)) {
+                runCatching { btLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
+            }
             onSearchNearby()
         }
     }
 
     fun requestSearchNearby() {
+        if (!NearbyService.isBluetoothEnabled(context)) {
+            runCatching { btLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
+        }
         if (NearbyService.hasPermissions(context)) {
             onSearchNearby()
         } else {

@@ -1,6 +1,7 @@
 package com.android.bingo.offline
 
 import android.Manifest
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -163,6 +164,11 @@ class NearbyService(context: Context) {
 
         fun hasPermissions(context: Context): Boolean = requiredPermissions().all {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+        }
+
+        fun isBluetoothEnabled(context: Context): Boolean {
+            val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+            return manager?.adapter?.isEnabled ?: true
         }
     }
 }
