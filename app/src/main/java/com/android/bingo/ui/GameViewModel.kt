@@ -40,6 +40,7 @@ class GameViewModel : ViewModel() {
     private var nearby: NearbyService? = null
     private var offlineHost: OfflineHost? = null
     private var hostEndpointId: String? = null
+    private var prefs: com.android.bingo.util.PreferencesManager? = null
     private val emptyCard = Card(emptyList())
 
     /** Call once from the UI layer; keeps this ViewModel free of Android Context. */
@@ -47,16 +48,38 @@ class GameViewModel : ViewModel() {
         nearby = service
     }
 
+    fun attachPreferences(preferencesManager: com.android.bingo.util.PreferencesManager) {
+        prefs = preferencesManager
+        _uiState.update {
+            it.copy(
+                playerName = preferencesManager.playerName,
+                serverUrl = preferencesManager.serverUrl,
+                currentTheme = preferencesManager.currentTheme,
+                soundEnabled = preferencesManager.soundEnabled,
+                hapticsEnabled = preferencesManager.hapticsEnabled,
+                botCount = preferencesManager.botCount,
+                maxPlayers = preferencesManager.maxPlayers,
+                includeDiagonals = preferencesManager.includeDiagonals,
+                turnDurationSeconds = preferencesManager.turnDurationSeconds
+            )
+        }
+        apiClient.serverUrl = preferencesManager.serverUrl
+    }
+
     fun updatePlayerName(name: String) {
-        // Keep exactly what the user typed so the field can be cleared; use resolvedName when it matters.
-        _uiState.update { it.copy(playerName = name.take(16)) }
+        val sanitized = name.take(16)
+        prefs?.playerName = sanitized
+        _uiState.update { it.copy(playerName = sanitized) }
     }
 
     fun updateBotCount(count: Int) {
-        _uiState.update { it.copy(botCount = count.coerceIn(1, 4)) }
+        val valid = count.coerceIn(1, 4)
+        prefs?.botCount = valid
+        _uiState.update { it.copy(botCount = valid) }
     }
 
     fun toggleDiagonals(enabled: Boolean) {
+        prefs?.includeDiagonals = enabled
         _uiState.update { it.copy(includeDiagonals = enabled) }
     }
 
@@ -77,7 +100,9 @@ class GameViewModel : ViewModel() {
     }
 
     fun updateMaxPlayers(max: Int) {
-        _uiState.update { it.copy(maxPlayers = max.coerceIn(2, 5)) }
+        val valid = max.coerceIn(2, 5)
+        prefs?.maxPlayers = valid
+        _uiState.update { it.copy(maxPlayers = valid) }
     }
 
     fun toggleSimultaneousWinners(enabled: Boolean) {
@@ -85,18 +110,23 @@ class GameViewModel : ViewModel() {
     }
 
     fun updateTurnDuration(seconds: Int) {
-        _uiState.update { it.copy(turnDurationSeconds = seconds.coerceIn(15, 60)) }
+        val valid = seconds.coerceIn(15, 60)
+        prefs?.turnDurationSeconds = valid
+        _uiState.update { it.copy(turnDurationSeconds = valid) }
     }
 
     fun toggleSound(enabled: Boolean) {
+        prefs?.soundEnabled = enabled
         _uiState.update { it.copy(soundEnabled = enabled) }
     }
 
     fun toggleHaptics(enabled: Boolean) {
+        prefs?.hapticsEnabled = enabled
         _uiState.update { it.copy(hapticsEnabled = enabled) }
     }
 
     fun updateTheme(theme: String) {
+        prefs?.currentTheme = theme
         _uiState.update { it.copy(currentTheme = theme) }
     }
 
@@ -117,6 +147,7 @@ class GameViewModel : ViewModel() {
     fun updateServerUrl(url: String) {
         val cleanUrl = url.trim()
         apiClient.serverUrl = cleanUrl
+        prefs?.serverUrl = cleanUrl
         _uiState.update { it.copy(serverUrl = cleanUrl) }
     }
 

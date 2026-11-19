@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,17 +51,12 @@ import com.android.bingo.ui.GameUiState
 import com.android.bingo.ui.components.BingoButtonVariant
 import com.android.bingo.ui.components.BingoPrimaryButton
 import com.android.bingo.ui.components.HeroBallGraphic
-import com.android.bingo.ui.theme.BingoBackground
-import com.android.bingo.ui.theme.BingoBorder
-import com.android.bingo.ui.theme.BingoLime
 import com.android.bingo.ui.theme.BingoMuted
-import com.android.bingo.ui.theme.BingoPurple
-import com.android.bingo.ui.theme.BingoSurface
 
 @Composable
 fun HomeScreen(
     state: GameUiState,
-    onPlayerNameChange: (String) -> Unit,
+    onPlayerNameChange: (String) -> Unit = {},
     onBotCountChange: (Int) -> Unit,
     onGoToCreateRoom: () -> Unit,
     onGoToJoinRoom: () -> Unit,
@@ -100,8 +96,8 @@ fun HomeScreen(
                                     .weight(1f)
                                     .height(48.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (isSelected) BingoPurple else BingoSurface)
-                                    .border(1.dp, if (isSelected) BingoPurple else BingoBorder, RoundedCornerShape(12.dp))
+                                    .background(if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surface)
+                                    .border(1.dp, if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
                                     .clickable { onBotCountChange(count) },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -136,14 +132,14 @@ fun HomeScreen(
                         .padding(12.dp)
                 )
             },
-            containerColor = BingoBackground,
+            containerColor = MaterialTheme.colorScheme.background,
             shape = RoundedCornerShape(20.dp)
         )
     }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = BingoBackground
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(
             modifier = Modifier
@@ -166,14 +162,14 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomEnd = 14.dp, bottomStart = 5.dp))
-                            .background(BingoLime),
+                            .background(MaterialTheme.colorScheme.primary),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "B",
                             fontSize = 22.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF111111)
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                     }
 
@@ -201,8 +197,8 @@ fun HomeScreen(
                     onClick = onGoToSettings,
                     modifier = Modifier
                         .size(42.dp)
-                        .background(BingoSurface, shape = RoundedCornerShape(14.dp))
-                        .border(1.dp, BingoBorder, shape = RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(14.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, shape = RoundedCornerShape(14.dp))
                 ) {
                     Icon(imageVector = Icons.Default.Settings, contentDescription = "Settings", tint = Color.White)
                 }
@@ -221,14 +217,14 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(BingoLime)
+                            .background(MaterialTheme.colorScheme.primary)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "PLAY WITH FRIENDS",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = BingoLime,
+                        color = MaterialTheme.colorScheme.primary,
                         letterSpacing = 1.sp
                     )
                 }
@@ -236,7 +232,7 @@ fun HomeScreen(
                 Text(
                     text = buildAnnotatedString {
                         append("Ready to ")
-                        withStyle(SpanStyle(color = BingoLime)) {
+                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
                             append("play?")
                         }
                     },
@@ -300,10 +296,10 @@ fun HomeScreen(
                         .clip(RoundedCornerShape(16.dp))
                         .background(
                             Brush.horizontalGradient(
-                                colors = listOf(BingoPurple.copy(alpha = 0.18f), BingoSurface)
+                                colors = listOf(MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f), MaterialTheme.colorScheme.surface)
                             )
                         )
-                        .border(1.dp, BingoPurple.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
                         .clickable { showBotDialog = true }
                         .padding(horizontal = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -313,10 +309,10 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(RoundedCornerShape(11.dp))
-                            .background(BingoPurple.copy(alpha = 0.2f)),
+                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = Color(0xFFB5A5FF), modifier = Modifier.size(18.dp))
+                        Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
                     }
 
                     Spacer(modifier = Modifier.width(10.dp))
@@ -328,10 +324,10 @@ fun HomeScreen(
 
                     Box(
                         modifier = Modifier
-                            .background(BingoPurple.copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp))
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text(text = "BOT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB9AAFF))
+                        Text(text = "BOT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.secondary)
                     }
 
                     Spacer(modifier = Modifier.width(6.dp))

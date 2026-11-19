@@ -25,7 +25,11 @@ fun BingoApp(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    LaunchedEffect(Unit) { viewModel.attachNearby(NearbyService(context.applicationContext)) }
+    LaunchedEffect(Unit) {
+        val prefs = com.android.bingo.util.PreferencesManager(context.applicationContext)
+        viewModel.attachPreferences(prefs)
+        viewModel.attachNearby(NearbyService(context.applicationContext))
+    }
 
     // Intercept system back button/gesture to navigate back to Home instead of closing the app
     if (uiState.screenState != GameScreenState.HOME) {

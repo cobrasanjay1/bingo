@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,14 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -47,8 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -60,16 +49,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.bingo.ui.theme.BingoBackground
-import com.android.bingo.ui.theme.BingoBorder
 import com.android.bingo.ui.theme.BingoDanger
-import com.android.bingo.ui.theme.BingoDarkBg
-import com.android.bingo.ui.theme.BingoElevated
-import com.android.bingo.ui.theme.BingoLime
 import com.android.bingo.ui.theme.BingoMuted
-import com.android.bingo.ui.theme.BingoPurple
 import com.android.bingo.ui.theme.BingoSuccess
-import com.android.bingo.ui.theme.BingoSurface
 
 @Composable
 fun AppHeader(
@@ -81,7 +63,7 @@ fun AppHeader(
         modifier = Modifier
             .fillMaxWidth()
             .height(62.dp),
-        color = BingoBackground.copy(alpha = 0.94f)
+        color = MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
     ) {
         Row(
             modifier = Modifier
@@ -96,8 +78,8 @@ fun AppHeader(
                         onClick = onBack,
                         modifier = Modifier
                             .size(42.dp)
-                            .background(BingoSurface, shape = RoundedCornerShape(14.dp))
-                            .border(1.dp, BingoBorder, shape = RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(14.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.outline, shape = RoundedCornerShape(14.dp))
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -140,22 +122,22 @@ fun BingoPrimaryButton(
     icon: ImageVector? = null
 ) {
     val containerColor = when (variant) {
-        BingoButtonVariant.PRIMARY -> BingoLime
-        BingoButtonVariant.SECONDARY -> BingoSurface
+        BingoButtonVariant.PRIMARY -> MaterialTheme.colorScheme.primary
+        BingoButtonVariant.SECONDARY -> MaterialTheme.colorScheme.surface
         BingoButtonVariant.GHOST -> Color.Transparent
-        BingoButtonVariant.DANGER -> BingoDanger.copy(alpha = 0.15f)
+        BingoButtonVariant.DANGER -> MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
     }
 
     val contentColor = when (variant) {
-        BingoButtonVariant.PRIMARY -> BingoDarkBg
+        BingoButtonVariant.PRIMARY -> MaterialTheme.colorScheme.onPrimary
         BingoButtonVariant.SECONDARY -> Color.White
-        BingoButtonVariant.GHOST -> BingoLime
-        BingoButtonVariant.DANGER -> BingoDanger
+        BingoButtonVariant.GHOST -> MaterialTheme.colorScheme.primary
+        BingoButtonVariant.DANGER -> MaterialTheme.colorScheme.error
     }
 
     val borderColor = when (variant) {
-        BingoButtonVariant.SECONDARY -> Color.White.copy(alpha = 0.1f)
-        BingoButtonVariant.DANGER -> BingoDanger.copy(alpha = 0.3f)
+        BingoButtonVariant.SECONDARY -> MaterialTheme.colorScheme.outline
+        BingoButtonVariant.DANGER -> MaterialTheme.colorScheme.error.copy(alpha = 0.3f)
         else -> Color.Transparent
     }
 
@@ -227,16 +209,16 @@ fun BingoField(
                 textAlign = if (isCodeField) TextAlign.Center else TextAlign.Start,
                 letterSpacing = if (isCodeField) 8.sp else 0.sp
             ),
-            cursorBrush = SolidColor(BingoLime),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             decorationBox = { innerTextField ->
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(height)
-                        .background(BingoSurface, shape = RoundedCornerShape(15.dp))
+                        .background(MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(15.dp))
                         .border(
                             width = if (isCodeField) 1.5.dp else 1.dp,
-                            color = if (isCodeField) BingoLime.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.09f),
+                            color = if (isCodeField) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline,
                             shape = RoundedCornerShape(15.dp)
                         )
                         .padding(horizontal = 17.dp),
@@ -272,7 +254,7 @@ fun BingoToggle(
             .width(48.dp)
             .height(28.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(if (checked) BingoLime else Color(0xFF343744))
+            .background(if (checked) MaterialTheme.colorScheme.primary else Color(0xFF343744))
             .clickable { onCheckedChange(!checked) }
             .padding(3.dp),
         contentAlignment = Alignment.CenterStart
@@ -282,19 +264,10 @@ fun BingoToggle(
                 .offset(x = thumbOffset.dp)
                 .size(22.dp)
                 .clip(CircleShape)
-                .background(if (checked) Color(0xFF12140F) else Color(0xFF858997))
+                .background(if (checked) MaterialTheme.colorScheme.onPrimary else Color(0xFF858997))
         )
     }
 }
-
-val avatarColors = listOf(
-    BingoLime,
-    BingoPurple,
-    Color(0xFFFF865B),
-    BingoSuccess,
-    Color(0xFF38BDF8),
-    Color(0xFFF43F5E)
-)
 
 fun getInitials(name: String): String {
     val trimmed = name.trim()
@@ -318,6 +291,14 @@ fun PlayerAvatar(
     size: Dp = 42.dp,
     showOnlineDot: Boolean = true
 ) {
+    val avatarColors = listOf(
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.secondary,
+        Color(0xFFFF865B),
+        BingoSuccess,
+        Color(0xFF38BDF8),
+        Color(0xFFF43F5E)
+    )
     val color = avatarColors[playerIndex.coerceAtLeast(0) % avatarColors.size]
     val initials = getInitials(name)
 
@@ -343,7 +324,7 @@ fun PlayerAvatar(
                     .align(Alignment.BottomEnd)
                     .clip(CircleShape)
                     .background(BingoSuccess)
-                    .border(1.5.dp, BingoSurface, CircleShape)
+                    .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape)
             )
         }
     }
@@ -370,17 +351,17 @@ fun WordProgressDisplay(
                 modifier = Modifier
                     .size(size)
                     .clip(RoundedCornerShape(if (isCompact) 4.dp else 9.dp))
-                    .background(if (isDone) BingoLime.copy(alpha = 0.12f) else Color(0xFF242731))
+                    .background(if (isDone) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant)
                     .border(
                         1.dp,
-                        if (isDone) BingoLime.copy(alpha = 0.3f) else BingoBorder,
+                        if (isDone) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outline,
                         RoundedCornerShape(if (isCompact) 4.dp else 9.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = letter,
-                    color = if (isDone) BingoLime else Color(0xFF666B77),
+                    color = if (isDone) MaterialTheme.colorScheme.primary else Color(0xFF666B77),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = fontSize,
                     textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
@@ -415,7 +396,7 @@ fun HeroBallGraphic() {
                 .offset(x = (-110).dp, y = (-40).dp)
                 .size(42.dp)
                 .clip(CircleShape)
-                .background(BingoSurface)
+                .background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -427,11 +408,11 @@ fun HeroBallGraphic() {
                 .offset(x = 110.dp, y = (-50).dp)
                 .size(42.dp)
                 .clip(CircleShape)
-                .background(BingoSurface)
+                .background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text("21", color = BingoPurple, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text("21", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
 
         Box(
@@ -439,7 +420,7 @@ fun HeroBallGraphic() {
                 .offset(x = (-125).dp, y = 45.dp)
                 .size(32.dp)
                 .clip(CircleShape)
-                .background(BingoSurface)
+                .background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -451,14 +432,14 @@ fun HeroBallGraphic() {
                 .offset(x = 120.dp, y = 40.dp)
                 .size(36.dp)
                 .clip(CircleShape)
-                .background(BingoSurface)
+                .background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text("17", color = BingoLime, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("17", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
 
-        // Center Hero 3D Lime Ball
+        // Center Hero 3D Lime/Primary Ball
         Box(
             modifier = Modifier
                 .offset(y = floatOffset.dp)
@@ -466,7 +447,11 @@ fun HeroBallGraphic() {
                 .clip(CircleShape)
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(Color(0xFFC7FF42), BingoLime, Color(0xFF6FA600))
+                        colors = listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                        )
                     )
                 ),
             contentAlignment = Alignment.Center

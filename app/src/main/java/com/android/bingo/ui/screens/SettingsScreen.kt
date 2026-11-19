@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,12 +44,6 @@ import com.android.bingo.ui.GameUiState
 import com.android.bingo.ui.components.AppHeader
 import com.android.bingo.ui.components.BingoToggle
 import com.android.bingo.ui.components.PlayerAvatar
-import com.android.bingo.ui.theme.BingoBackground
-import com.android.bingo.ui.theme.BingoBorder
-import com.android.bingo.ui.theme.BingoElevated
-import com.android.bingo.ui.theme.BingoLime
-import com.android.bingo.ui.theme.BingoMuted
-import com.android.bingo.ui.theme.BingoSurface
 
 @Composable
 fun SettingsScreen(
@@ -61,7 +56,7 @@ fun SettingsScreen(
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = BingoBackground
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             AppHeader(title = "Settings", onBack = onBack)
@@ -80,10 +75,10 @@ fun SettingsScreen(
                         .clip(RoundedCornerShape(19.dp))
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(BingoLime.copy(alpha = 0.11f), BingoSurface)
+                                colors = listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.11f), MaterialTheme.colorScheme.surface)
                             )
                         )
-                        .border(1.dp, BingoLime.copy(alpha = 0.12f), RoundedCornerShape(19.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(19.dp))
                         .padding(17.dp)
                 ) {
                     Row(
@@ -119,8 +114,8 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(19.dp))
-                        .background(BingoSurface)
-                        .border(1.dp, BingoBorder, RoundedCornerShape(19.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(19.dp))
                         .padding(horizontal = 15.dp)
                 ) {
                     Column {
@@ -160,8 +155,8 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(BingoSurface)
-                                .border(1.dp, if (isSelected) BingoLime.copy(alpha = 0.5f) else BingoBorder, RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surface)
+                                .border(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
                                 .clickable { onThemeChange(themeName) }
                                 .padding(8.dp),
                             contentAlignment = Alignment.Center
@@ -189,7 +184,7 @@ fun SettingsScreen(
                                                 when (i) {
                                                     1 -> Color(0xFF7657FF)
                                                     2 -> Color(0xFF36D399)
-                                                    else -> BingoLime
+                                                    else -> Color(0xFFA6F000)
                                                 }
                                             )
                                     )
@@ -210,10 +205,10 @@ fun SettingsScreen(
                                         .size(18.dp)
                                         .align(Alignment.TopEnd)
                                         .clip(CircleShape)
-                                        .background(BingoLime),
+                                        .background(MaterialTheme.colorScheme.primary),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = Color(0xFF111111), modifier = Modifier.size(13.dp))
+                                    Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(13.dp))
                                 }
                             }
                         }
@@ -234,8 +229,8 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(19.dp))
-                        .background(BingoSurface)
-                        .border(1.dp, BingoBorder, RoundedCornerShape(19.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(19.dp))
                         .padding(horizontal = 14.dp)
                 ) {
                     Column {
@@ -277,10 +272,10 @@ fun SettingLineItem(
             modifier = Modifier
                 .size(38.dp)
                 .clip(RoundedCornerShape(11.dp))
-                .background(BingoElevated),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = BingoLime, modifier = Modifier.size(18.dp))
+            Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
         }
 
         Spacer(modifier = Modifier.width(11.dp))
@@ -311,10 +306,10 @@ fun LinkListItem(
             modifier = Modifier
                 .size(34.dp)
                 .clip(RoundedCornerShape(11.dp))
-                .background(BingoElevated),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = BingoLime, modifier = Modifier.size(17.dp))
+            Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
         }
 
         Spacer(modifier = Modifier.width(11.dp))
