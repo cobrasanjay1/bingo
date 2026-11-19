@@ -35,6 +35,7 @@ object DatabaseFactory {
                 password = ""
             }
             maximumPoolSize = 10
+            connectionTimeout = 10000
             isAutoCommit = false
             transactionIsolation = "TRANSACTION_READ_COMMITTED"
         }
