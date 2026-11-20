@@ -93,13 +93,10 @@ fun BingoApp(
             GameScreenState.CARD_SETUP -> {
                 CardSetupScreen(
                     card = uiState.playerCard,
-                    onBack = {
-                        if (uiState.gameMode == GameMode.LOCAL_BOTS) viewModel.backToHome()
-                        else viewModel.backToHome()
-                    },
+                    onBack = viewModel::backFromCardSetup,
                     onShuffle = viewModel::shuffleCard,
                     onSwapCells = viewModel::swapCardCells,
-                    onLockCard = viewModel::startGame,
+                    onLockCard = viewModel::lockCardAndReturnToLobby,
                     isLocal = uiState.gameMode == GameMode.LOCAL_BOTS
                 )
             }

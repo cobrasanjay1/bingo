@@ -159,7 +159,8 @@ class GameViewModel : ViewModel() {
         _uiState.update {
             it.copy(
                 screenState = GameScreenState.CARD_SETUP,
-                playerCard = generateCard()
+                // In a room, edit the card you already locked instead of silently swapping it for a random one.
+                playerCard = if (it.isNetworked && it.lockedCard != null) it.lockedCard else generateCard()
             )
         }
     }
@@ -168,7 +169,7 @@ class GameViewModel : ViewModel() {
 
     fun startGame() {
         if (_uiState.value.isNetworked) {
-            lockAndStartOnlineGame()
+            startOnlineMatch()
             return
         }
 
@@ -498,40 +499,92 @@ class GameViewModel : ViewModel() {
         return lines
     }
 
-    private fun lockAndStartOnlineGame() {
+    /**
+     * Lobby "START GAME" (host only) for networked rooms. Starts the match with the card that is
+     * already locked; it only locks the on-screen card first if nothing was locked yet.
+     */
+    private fun startOnlineMatch() {
         val state = _uiState.value
+        if (!state.isHost) return
+        val card = state.lockedCard ?: state.playerCard
+
+        if (state.gameMode == GameMode.NEARBY) {
+            val host = offlineHost ?: return
+            if (state.lockedCard == null) {
+                host.lockCard(state.myPlayerId, card.cells)
+                _uiState.update { it.copy(lockedCard = card) }
+            }
+            host.start(state.myPlayerId)?.let { err -> _uiState.update { it.copy(errorMessage = err) } }
+            return
+        }
+
+        viewModelScope.launch {
+            if (state.lockedCard == null) {
+                val locked = apiClient.lockCard(state.roomCode, state.myPlayerId, card.cells)
+                locked.onSuccess { _uiState.update { it.copy(lockedCard = card) } }
+                locked.onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message) }
+                    return@launch
+                }
+            }
+            apiClient.startGame(state.roomCode, state.myPlayerId)
+                .onFailure { err -> _uiState.update { it.copy(errorMessage = err.message) } }
+        }
+    }
+
+    /**
+     * Card setup "LOCK CARD". In a networked room this ONLY locks the card and returns to the lobby;
+     * the host starts the match separately from the lobby. Against bots there is no lobby, so it starts the game.
+     */
+    fun lockCardAndReturnToLobby() {
+        val state = _uiState.value
+        if (!state.isNetworked) {
+            startGame()
+            return
+        }
         val card = state.playerCard
 
         if (state.gameMode == GameMode.NEARBY) {
             val host = offlineHost
-            if (state.isHost && host != null) {
-                host.lockCard(state.myPlayerId, card.cells)
-                _uiState.update { it.copy(lockedCard = card) }
-                host.start(state.myPlayerId)?.let { err ->
-                    _uiState.update { it.copy(errorMessage = err, screenState = GameScreenState.LOBBY) }
+            if (host != null) {
+                host.lockCard(state.myPlayerId, card.cells)?.let { err ->
+                    _uiState.update { it.copy(errorMessage = err) }
                 }
+                _uiState.update { it.copy(lockedCard = card) }
             } else {
-                sendNearbyLock(card)
-                _uiState.update { it.copy(screenState = GameScreenState.LOBBY) }
+                sendNearbyLock(card) // also records lockedCard
             }
+            _uiState.update { it.copy(screenState = GameScreenState.LOBBY) }
             return
         }
 
         viewModelScope.launch {
             apiClient.lockCard(state.roomCode, state.myPlayerId, card.cells)
-                .onSuccess { _uiState.update { it.copy(lockedCard = card) } }
-                .onFailure { err ->
-                    _uiState.update { it.copy(errorMessage = err.message, screenState = GameScreenState.LOBBY) }
-                    return@launch
+                .onSuccess {
+                    _uiState.update { it.copy(lockedCard = card, screenState = GameScreenState.LOBBY) }
                 }
-            if (state.isHost) {
-                apiClient.startGame(state.roomCode, state.myPlayerId)
-                    .onFailure { err ->
-                        _uiState.update { it.copy(errorMessage = err.message, screenState = GameScreenState.LOBBY) }
+                .onFailure { err ->
+                    // Keep showing the card the server really has.
+                    _uiState.update {
+                        it.copy(
+                            playerCard = it.lockedCard ?: it.playerCard,
+                            errorMessage = err.message,
+                            screenState = GameScreenState.LOBBY
+                        )
                     }
-            } else {
-                _uiState.update { it.copy(screenState = GameScreenState.LOBBY) }
+                }
+        }
+    }
+
+    /** Back arrow on card setup: networked rooms return to the lobby (not Home) and drop unlocked edits. */
+    fun backFromCardSetup() {
+        val state = _uiState.value
+        if (state.isNetworked && state.roomCode.isNotBlank()) {
+            _uiState.update {
+                it.copy(playerCard = it.lockedCard ?: it.playerCard, screenState = GameScreenState.LOBBY)
             }
+        } else {
+            backToHome()
         }
     }
 

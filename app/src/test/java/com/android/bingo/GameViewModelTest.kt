@@ -97,4 +97,20 @@ class GameViewModelTest {
         assertEquals(GameScreenState.FINISHED, viewModel.uiState.value.screenState)
         assertTrue(viewModel.uiState.value.winners.isNotEmpty())
     }
+
+    @Test
+    fun lockingTheCardAgainstBotsStartsTheGame() {
+        val viewModel = GameViewModel()
+        viewModel.goToCardSetup()
+        viewModel.lockCardAndReturnToLobby()
+        assertEquals(GameScreenState.PLAYING, viewModel.uiState.value.screenState)
+    }
+
+    @Test
+    fun backFromCardSetupAgainstBotsGoesHome() {
+        val viewModel = GameViewModel()
+        viewModel.goToCardSetup()
+        viewModel.backFromCardSetup()
+        assertEquals(GameScreenState.HOME, viewModel.uiState.value.screenState)
+    }
 }
