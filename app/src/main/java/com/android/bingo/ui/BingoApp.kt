@@ -56,7 +56,6 @@ fun BingoApp(
                     onBack = viewModel::backToHome,
                     onMaxPlayersChange = viewModel::updateMaxPlayers,
                     onToggleDiagonals = viewModel::toggleDiagonals,
-                    onToggleSimultaneousWinners = viewModel::toggleSimultaneousWinners,
                     onTurnDurationChange = viewModel::updateTurnDuration,
                     onPlayVsBots = {
                         viewModel.selectGameMode(GameMode.LOCAL_BOTS)

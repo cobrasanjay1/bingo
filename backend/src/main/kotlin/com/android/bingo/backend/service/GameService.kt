@@ -5,9 +5,9 @@ import com.android.bingo.backend.models.PublicPlayerInfo
 import com.android.bingo.backend.models.RoomSnapshot
 import com.android.bingo.engine.Card
 import com.android.bingo.engine.LineId
+import com.android.bingo.engine.RankingRules
 import com.android.bingo.engine.applyCall
 import com.android.bingo.engine.generateCard
-import com.android.bingo.engine.isWinner
 import com.android.bingo.engine.isValidCard
 import com.android.bingo.engine.lettersCrossed
 import kotlinx.serialization.encodeToString
@@ -308,7 +308,6 @@ object GameService {
             val currentTurnId = roomRs.getString("current_turn_player_id")
             val includeDiagonals = roomRs.getBoolean("include_diagonals")
             val turnSeconds = roomRs.getInt("turn_seconds")
-            val tieMode = roomRs.getString("tie_mode") ?: "ALLOW_CO_WINNERS"
 
             if (status != "PLAYING") throw IllegalStateException("Game is not in PLAYING state.")
             if (callerPlayerId != null && callerPlayerId != currentTurnId) {
@@ -346,10 +345,10 @@ object GameService {
             insertCallStmt.setTimestamp(6, Timestamp(System.currentTimeMillis()))
             insertCallStmt.executeUpdate()
 
-            // Fetch existing winners_json
+            // Persisted ranking (winners_json) is the authority; it is never recomputed from line counts.
             val winnersJson = runCatching { roomRs.getString("winners_json") }.getOrNull()
-            val existingWinners: List<String> = if (winnersJson.isNullOrBlank()) emptyList() else runCatching { json.decodeFromString<List<String>>(winnersJson) }.getOrDefault(emptyList())
-            val winnersList = existingWinners.toMutableList()
+            val existingWinners: List<String> = if (winnersJson.isNullOrBlank()) emptyList()
+                else runCatching { json.decodeFromString<List<String>>(winnersJson) }.getOrDefault(emptyList())
 
             // Update all players' marked numbers & completed lines
             val fetchPlayersStmt = conn.prepareStatement("SELECT id, card, marked_numbers, completed_lines FROM players WHERE room_id = ? ORDER BY join_order ASC")
@@ -357,7 +356,7 @@ object GameService {
             val playersRs = fetchPlayersStmt.executeQuery()
 
             val playerIds = mutableListOf<String>()
-            val newlyCompletedPlayerIds = mutableListOf<String>()
+            val lineCounts = mutableMapOf<String, Int>()
 
             while (playersRs.next()) {
                 val pId = playersRs.getString("id")
@@ -394,40 +393,22 @@ object GameService {
                 updatePlayerStmt.setString(4, pId)
                 updatePlayerStmt.executeUpdate()
 
-                if (pId !in winnersList && isWinner(result.completedLines.size)) {
-                    newlyCompletedPlayerIds.add(pId)
-                }
+                lineCounts[pId] = result.completedLines.size
             }
 
-            // Sequential Winner Ranking Logic:
-            // The active caller gets first priority to secure the current rank if they complete 5 lines.
-            if (newlyCompletedPlayerIds.isNotEmpty()) {
-                val turnWinner = newlyCompletedPlayerIds.firstOrNull { it == currentTurnId } ?: newlyCompletedPlayerIds.first()
-                if (turnWinner !in winnersList) {
-                    winnersList.add(turnWinner)
-                }
-            }
-
-            // Determine active players remaining (who haven't ranked yet)
-            val activePlayerIds = playerIds.filter { it !in winnersList }
-
-            var nextStatus = "PLAYING"
-            var nextTurnId: String? = null
-            var nextDeadline: Timestamp? = null
-
-            val singleWinnerMode = tieMode != "ALLOW_CO_WINNERS"
-            if (activePlayerIds.size <= 1 || nextSeq >= 25 || (singleWinnerMode && winnersList.isNotEmpty())) {
-                // Game Over: assign the final remaining player their rank
-                activePlayerIds.forEach { remId ->
-                    if (remId !in winnersList) winnersList.add(remId)
-                }
-                nextStatus = "FINISHED"
-                nextTurnId = null
-                nextDeadline = null
-            } else {
-                nextTurnId = nextActiveAfter(playerIds, activePlayerIds, currentTurnId)
-                nextDeadline = Timestamp(System.currentTimeMillis() + turnSeconds * 1000L)
-            }
+            // All marking is done; the shared rules decide who (if anyone) secures a position and whose turn is next.
+            val resolution = RankingRules.resolveCall(
+                seatOrder = playerIds,
+                ranking = existingWinners,
+                currentTurnId = currentTurnId,
+                lineCounts = lineCounts,
+                totalCalls = nextSeq
+            )
+            val winnersList = resolution.ranking
+            val nextStatus = if (resolution.finished) "FINISHED" else "PLAYING"
+            val nextTurnId: String? = resolution.nextTurnId
+            val nextDeadline: Timestamp? =
+                if (resolution.finished) null else Timestamp(System.currentTimeMillis() + turnSeconds * 1000L)
 
             val updateRoomStmt = conn.prepareStatement(
                 """
@@ -448,15 +429,8 @@ object GameService {
         }
     }
 
-    /** Next player after [current] in seating order who has not finished yet (works even if [current] just won or left). */
-    private fun nextActiveAfter(order: List<String>, active: List<String>, current: String?): String {
-        val start = order.indexOf(current)
-        for (step in 1..order.size) {
-            val candidate = order[(start + step) % order.size]
-            if (candidate in active) return candidate
-        }
-        return active.first()
-    }
+    private fun nextActiveAfter(order: List<String>, active: List<String>, current: String?): String =
+        RankingRules.nextAfter(order, active, current) ?: active.first()
 
     /** Auto-plays a random uncalled number for every room whose turn timer has run out. */
     fun expireTurns(): List<RoomSnapshot> {
@@ -499,7 +473,6 @@ object GameService {
         val code = roomRs.getString("code")
         val status = roomRs.getString("status")
         val includeDiagonals = roomRs.getBoolean("include_diagonals")
-        val tieMode = roomRs.getString("tie_mode")
         val hostPlayerId = roomRs.getString("host_player_id")
         val currentTurnId = roomRs.getString("current_turn_player_id")
         val deadlineTs = roomRs.getTimestamp("turn_deadline")
@@ -514,7 +487,6 @@ object GameService {
         val playersRs = playersStmt.executeQuery()
 
         val publicPlayers = mutableListOf<PublicPlayerInfo>()
-        val winnerIds = mutableListOf<String>()
 
         while (playersRs.next()) {
             val pId = playersRs.getString("id")
@@ -524,8 +496,6 @@ object GameService {
             val linesJson = playersRs.getString("completed_lines")
             val completedLines: Set<LineId> = if (linesJson.isNullOrBlank()) emptySet() else json.decodeFromString(linesJson)
             val count = completedLines.size
-
-            if (isWinner(count)) winnerIds.add(pId)
 
             publicPlayers.add(
                 PublicPlayerInfo(
@@ -552,23 +522,15 @@ object GameService {
             roomCode = code,
             status = status,
             includeDiagonals = includeDiagonals,
-            tieMode = tieMode,
+            tieMode = "RANKED",
             hostPlayerId = hostPlayerId,
             currentTurnPlayerId = currentTurnId,
             turnDeadlineEpochMs = deadlineTs?.time,
             players = publicPlayers,
             callHistory = history,
             // Single-winner mode: if several players finish on the same call, the earliest joiner wins.
-            // Authoritative finishing order (caller gets priority on a shared finish), not join order.
-            winners = run {
-                val seated = publicPlayers.map { it.id }.toSet()
-                val ordered = ranking.filter { it in seated } + winnerIds.filter { it !in ranking }
-                when {
-                    status != "FINISHED" -> emptyList()
-                    tieMode != "ALLOW_CO_WINNERS" -> ordered.take(1)
-                    else -> ordered
-                }
-            },
+            // winners_json is the only ranking source: 1st place first, never recomputed from join order or line counts.
+            winners = ranking.filter { id -> publicPlayers.any { it.id == id } },
             maxPlayers = maxPlayers,
             turnSeconds = turnSeconds,
             serverTimeEpochMs = System.currentTimeMillis()
@@ -631,7 +593,7 @@ object GameService {
 
                     if (active.size <= 1) {
                         // Not enough opponents left: the match ends right away (last one standing is ranked last/first by forfeit).
-                        active.forEach { ranked.add(it) }
+                        ranked += RankingRules.inTurnOrderAfter(orderBefore, active, playerId)
                         val finish = conn.prepareStatement(
                             "UPDATE rooms SET status = 'FINISHED', current_turn_player_id = NULL, turn_deadline = NULL, winners_json = ?, updated_at = ? WHERE id = ?"
                         )

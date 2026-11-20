@@ -30,7 +30,6 @@ data class GameUiState(
     val botCount: Int = 1,
     val maxPlayers: Int = 4,
     val includeDiagonals: Boolean = true,
-    val simultaneousWinners: Boolean = true,
     val turnDurationSeconds: Int = 30,
     val playerCard: Card = generateCard(),
     /** The card the server/host actually has for us. Only set after a successful lock. */

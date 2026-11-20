@@ -4,10 +4,10 @@ import com.android.bingo.backend.models.PublicPlayerInfo
 import com.android.bingo.backend.models.RoomSnapshot
 import com.android.bingo.engine.Card
 import com.android.bingo.engine.LineId
+import com.android.bingo.engine.RankingRules
 import com.android.bingo.engine.applyCall
 import com.android.bingo.engine.generateCard
 import com.android.bingo.engine.isValidCard
-import com.android.bingo.engine.isWinner
 import com.android.bingo.engine.lettersCrossed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -53,7 +53,8 @@ class OfflineHost(
 
     /** Seats parked after a finished match until their owner asks for a rematch. */
     private val away = mutableSetOf<String>()
-    private var winnerOrder: List<String> = emptyList()
+    /** Finishing order so far (1st first). Same meaning as winners_json on the server. */
+    private var ranking: List<String> = emptyList()
 
     /** Called for seats dropped at start because they never confirmed the rematch. */
     var onKick: (String) -> Unit = {}
@@ -105,7 +106,7 @@ class OfflineHost(
                 calls.clear()
                 currentTurnId = null
                 deadlineMs = null
-                winnerOrder = emptyList()
+                ranking = emptyList()
                 timer?.cancel()
                 seats.values.forEach { it.card = null; it.marked = emptySet(); it.lines = emptySet() }
                 away.clear()
@@ -149,19 +150,23 @@ class OfflineHost(
             seat.lines = result.completedLines
         }
 
-        val finished = seats.values.any { isWinner(it.lines.size) } || calls.size >= 25
-        if (finished) {
-            // Whoever made the finishing call is ranked first on a shared finish.
-            val actor = callerId ?: currentTurnId
-            winnerOrder = seats.values.filter { isWinner(it.lines.size) }.map { it.id }
-                .sortedBy { if (it == actor) 0 else 1 }
+        val resolution = RankingRules.resolveCall(
+            seatOrder = seats.keys.toList(),
+            ranking = ranking,
+            currentTurnId = currentTurnId,
+            lineCounts = seats.mapValues { it.value.lines.size },
+            totalCalls = calls.size,
+            skipTurn = seats.values.filter { !it.connected }.map { it.id }.toSet()
+        )
+        ranking = resolution.ranking
+        if (resolution.finished) {
             status = "FINISHED"
             currentTurnId = null
             deadlineMs = null
             timer?.cancel()
             publish("GAME_FINISHED")
         } else {
-            advanceTurn()
+            currentTurnId = resolution.nextTurnId
             armTimer()
             publish("NUMBER_CALLED")
         }
@@ -175,18 +180,6 @@ class OfflineHost(
     @Synchronized fun republish() = publish("SNAPSHOT")
 
     // ---- internals -------------------------------------------------------------------
-
-    private fun advanceTurn() {
-        val ids = seats.keys.toList()
-        var idx = ids.indexOf(currentTurnId)
-        repeat(ids.size) {
-            idx = (idx + 1) % ids.size
-            if (seats[ids[idx]]?.connected == true) {
-                currentTurnId = ids[idx]
-                return
-            }
-        }
-    }
 
     private fun armTimer() {
         timer?.cancel()
@@ -208,12 +201,11 @@ class OfflineHost(
     private fun publish(type: String) = onEvent(type, snapshot())
 
     fun snapshot(): RoomSnapshot = synchronized(this) {
-        val winners = winnerOrder
         RoomSnapshot(
             roomCode = "NEARBY",
             status = status,
             includeDiagonals = includeDiagonals,
-            tieMode = "ALLOW_CO_WINNERS",
+            tieMode = "RANKED",
             hostPlayerId = hostId,
             currentTurnPlayerId = currentTurnId,
             turnDeadlineEpochMs = deadlineMs,
@@ -229,7 +221,7 @@ class OfflineHost(
                 )
             },
             callHistory = calls.toList(),
-            winners = if (status == "FINISHED") winners else emptyList(),
+            winners = ranking,
             maxPlayers = maxPlayers,
             turnSeconds = turnSeconds,
             serverTimeEpochMs = System.currentTimeMillis()

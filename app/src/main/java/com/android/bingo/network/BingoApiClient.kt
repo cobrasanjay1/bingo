@@ -77,13 +77,12 @@ class BingoApiClient(
     suspend fun createRoom(
         displayName: String,
         includeDiagonals: Boolean = true,
-        tieMode: String = "ALLOW_CO_WINNERS",
         maxPlayers: Int = 5,
         turnSeconds: Int = 30
     ): Result<CreateRoomResponse> = runCatching {
         val res = client.post("$serverUrl/api/rooms") {
             contentType(ContentType.Application.Json)
-            setBody(CreateRoomRequest(displayName, includeDiagonals, tieMode, maxPlayers, turnSeconds))
+            setBody(CreateRoomRequest(displayName = displayName, includeDiagonals = includeDiagonals, maxPlayers = maxPlayers, turnSeconds = turnSeconds))
         }
         if (!res.status.isSuccess()) {
             res.fail("Please check your Server URL.")

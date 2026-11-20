@@ -50,7 +50,6 @@ fun CreateRoomScreen(
     onBack: () -> Unit,
     onMaxPlayersChange: (Int) -> Unit,
     onToggleDiagonals: (Boolean) -> Unit,
-    onToggleSimultaneousWinners: (Boolean) -> Unit,
     onTurnDurationChange: (Int) -> Unit,
     onPlayVsBots: () -> Unit,
     onCreateOnlineRoom: () -> Unit,
@@ -175,19 +174,6 @@ fun CreateRoomScreen(
                                 Text(text = "Count corner-to-corner lines", fontSize = 11.sp, color = BingoMuted)
                             }
                             BingoToggle(checked = state.includeDiagonals, onCheckedChange = onToggleDiagonals)
-                        }
-
-                        // Toggle 2: Simultaneous winners
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(text = "Simultaneous winners", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                Text(text = "Allow a tie on the same call", fontSize = 11.sp, color = BingoMuted)
-                            }
-                            BingoToggle(checked = state.simultaneousWinners, onCheckedChange = onToggleSimultaneousWinners)
                         }
                     }
                 }

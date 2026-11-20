@@ -113,4 +113,28 @@ class GameViewModelTest {
         viewModel.backFromCardSetup()
         assertEquals(GameScreenState.HOME, viewModel.uiState.value.screenState)
     }
+
+    @Test
+    fun localMatchRanksEveryPlayerExactlyOnceAndNeverEndsAtTheFirstBingo() {
+        val viewModel = GameViewModel()
+        viewModel.goToCardSetup()
+        viewModel.startGame()
+        val playerCount = viewModel.uiState.value.players.size
+
+        var sawPlayingWithAWinner = false
+        for (num in 1..25) {
+            val state = viewModel.uiState.value
+            if (state.screenState == GameScreenState.FINISHED) break
+            if (state.winners.isNotEmpty() && state.screenState == GameScreenState.PLAYING) sawPlayingWithAWinner = true
+            if (num in state.uncalledNumbers) viewModel.callNumber(num)
+        }
+
+        val state = viewModel.uiState.value
+        assertEquals(GameScreenState.FINISHED, state.screenState)
+        val ids = state.winners.map { it.id }
+        assertEquals(playerCount, ids.size)
+        assertEquals(playerCount, ids.toSet().size)
+        // With more than two players the match keeps going after the first position is secured.
+        if (playerCount > 2) assertTrue(sawPlayingWithAWinner)
+    }
 }

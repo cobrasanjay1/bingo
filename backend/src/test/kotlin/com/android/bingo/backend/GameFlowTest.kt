@@ -42,10 +42,10 @@ class GameFlowTest {
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
     }
 
-    private suspend fun HttpClient.createRoom(tieMode: String = "ALLOW_CO_WINNERS", max: Int = 5): Pair<String, Seat> {
+    private suspend fun HttpClient.createRoom(max: Int = 5): Pair<String, Seat> {
         val res = post("/api/rooms") {
             contentType(ContentType.Application.Json)
-            setBody(CreateRoomRequest(displayName = "Host", includeDiagonals = false, tieMode = tieMode, maxPlayers = max))
+            setBody(CreateRoomRequest(displayName = "Host", includeDiagonals = false, maxPlayers = max))
         }.body<CreateRoomResponse>()
         return res.roomCode to Seat(res.playerId, "Host")
     }
@@ -110,21 +110,6 @@ class GameFlowTest {
     }
 
     @Test
-    fun singleWinnerModeEndsAtFirstBingo() = testApplication {
-        application { module() }
-        val client = http()
-        val (code, host) = client.createRoom(tieMode = "SINGLE_WINNER")
-        val g1 = client.join(code, "G1")
-        val g2 = client.join(code, "G2")
-        listOf(host, g1, g2).forEach { client.lock(code, it) }
-        client.start(code, host)
-
-        val snap = client.play(code, listOf(host, g1, g2), 21)
-        assertEquals("FINISHED", snap.status)
-        assertEquals(listOf(g2.id), snap.winners)
-    }
-
-    @Test
     fun samePlayerNameTwiceCreatesTwoDifferentPlayers() = testApplication {
         application { module() }
         val client = http()
@@ -141,12 +126,12 @@ class GameFlowTest {
     fun rematchReopensRoomAndDropsPlayersWhoDidNotConfirm() = testApplication {
         application { module() }
         val client = http()
-        val (code, host) = client.createRoom(tieMode = "SINGLE_WINNER")
+        val (code, host) = client.createRoom()
         val g1 = client.join(code, "G1")
         val g2 = client.join(code, "G2")
         listOf(host, g1, g2).forEach { client.lock(code, it) }
         client.start(code, host)
-        assertEquals("FINISHED", client.play(code, listOf(host, g1, g2), 21).status)
+        assertEquals("FINISHED", client.play(code, listOf(host, g1, g2), 22).status)
 
         // Cards cannot change after the game, only through the rematch.
         val locked = client.post("/api/rooms/$code/lock-card") {

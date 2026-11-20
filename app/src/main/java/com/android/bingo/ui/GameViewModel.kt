@@ -8,6 +8,7 @@ import com.android.bingo.backend.models.RoomSnapshot
 import com.android.bingo.backend.models.WsMessage
 import com.android.bingo.engine.Card
 import com.android.bingo.engine.LineId
+import com.android.bingo.engine.RankingRules
 import com.android.bingo.engine.applyCall
 import com.android.bingo.engine.generateCard
 import com.android.bingo.model.LocalPlayer
@@ -103,10 +104,6 @@ class GameViewModel : ViewModel() {
         val valid = max.coerceIn(2, 5)
         prefs?.maxPlayers = valid
         _uiState.update { it.copy(maxPlayers = valid) }
-    }
-
-    fun toggleSimultaneousWinners(enabled: Boolean) {
-        _uiState.update { it.copy(simultaneousWinners = enabled) }
     }
 
     fun updateTurnDuration(seconds: Int) {
@@ -230,26 +227,34 @@ class GameViewModel : ViewModel() {
         }
 
         val newHistory = state.callHistory + number
-        val allWinners = updatedPlayers.filter { it.isWinnerPlayer }
-        val callerWinner = allWinners.firstOrNull { it.id == state.currentPlayer?.id } ?: allWinners.firstOrNull()
-        val winningPlayers = if (callerWinner != null) listOf(callerWinner) else emptyList()
 
-        if (winningPlayers.isNotEmpty()) {
+        // Same sequential-ranking rules as the server and the Nearby host.
+        val resolution = RankingRules.resolveCall(
+            seatOrder = updatedPlayers.map { it.id },
+            ranking = state.winners.map { it.id },
+            currentTurnId = state.currentPlayer?.id,
+            lineCounts = updatedPlayers.associate { it.id to it.completedLineCount },
+            totalCalls = newHistory.size
+        )
+        val ranked = resolution.ranking.mapNotNull { id -> updatedPlayers.firstOrNull { it.id == id } }
+
+        if (resolution.finished) {
             stopTimerAndBotJob()
             _uiState.update {
                 it.copy(
                     players = updatedPlayers,
                     callHistory = newHistory,
-                    winners = winningPlayers,
+                    winners = ranked,
                     screenState = GameScreenState.FINISHED
                 )
             }
         } else {
-            val nextTurnIndex = (state.currentTurnIndex + 1) % updatedPlayers.size
+            val nextTurnIndex = updatedPlayers.indexOfFirst { it.id == resolution.nextTurnId }.coerceAtLeast(0)
             _uiState.update {
                 it.copy(
                     players = updatedPlayers,
                     callHistory = newHistory,
+                    winners = ranked,
                     currentTurnIndex = nextTurnIndex,
                     turnSecondsRemaining = state.turnDurationSeconds
                 )
@@ -310,7 +315,6 @@ class GameViewModel : ViewModel() {
             apiClient.createRoom(
                 displayName = state.resolvedName,
                 includeDiagonals = state.includeDiagonals,
-                tieMode = if (state.simultaneousWinners) "ALLOW_CO_WINNERS" else "SINGLE_WINNER",
                 maxPlayers = state.maxPlayers,
                 turnSeconds = state.turnDurationSeconds
             )
@@ -867,7 +871,6 @@ class GameViewModel : ViewModel() {
                 botCount = it.botCount,
                 maxPlayers = it.maxPlayers,
                 includeDiagonals = it.includeDiagonals,
-                simultaneousWinners = it.simultaneousWinners,
                 turnDurationSeconds = it.turnDurationSeconds,
                 serverUrl = it.serverUrl,
                 soundEnabled = it.soundEnabled,
