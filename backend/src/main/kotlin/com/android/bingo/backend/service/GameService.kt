@@ -77,77 +77,122 @@ object GameService {
                 throw IllegalArgumentException("Room code '$code' not found.")
             }
             val roomId = roomRs.getString("id")
-            var status = roomRs.getString("status")
+            val status = roomRs.getString("status")
+            val maxPlayers = roomRs.getInt("max_players")
 
             if (status == "FINISHED") {
-                // Re-open finished room for another match with the same room code!
-                val resetRoomStmt = conn.prepareStatement(
-                    "UPDATE rooms SET status = 'LOBBY', current_turn_player_id = NULL, turn_deadline = NULL, winners_json = '[]' WHERE id = ?"
-                )
-                resetRoomStmt.setString(1, roomId)
-                resetRoomStmt.executeUpdate()
-
-                val delCallsStmt = conn.prepareStatement("DELETE FROM calls WHERE room_id = ?")
-                delCallsStmt.setString(1, roomId)
-                delCallsStmt.executeUpdate()
-
-                val resetPlayersStmt = conn.prepareStatement(
-                    "UPDATE players SET card_locked = FALSE, marked_numbers = '[]', completed_lines = '[]' WHERE room_id = ?"
-                )
-                resetPlayersStmt.setString(1, roomId)
-                resetPlayersStmt.executeUpdate()
-
-                status = "LOBBY"
+                // A newcomer opening a finished room starts the next match; existing players
+                // must confirm with "Play again" (rematch) to keep their seat.
+                resetRoomForRematch(conn, roomId)
             } else if (status != "LOBBY") {
                 throw IllegalStateException("Cannot join room in '$status' state.")
             }
 
-            val maxPlayers = roomRs.getInt("max_players")
-            val countStmt = conn.prepareStatement("SELECT COUNT(*), COALESCE(MAX(join_order), 0) FROM players WHERE room_id = ?")
-            countStmt.setString(1, roomId)
-            val countRs = countStmt.executeQuery()
-            countRs.next()
-            val playerCount = countRs.getInt(1)
-            val lastJoinOrder = countRs.getInt(2)
-
-            // Check if player with same name is already in room
-            val existingPlayerStmt = conn.prepareStatement("SELECT id FROM players WHERE room_id = ? AND display_name = ?")
-            existingPlayerStmt.setString(1, roomId)
-            existingPlayerStmt.setString(2, displayName)
-            val existingPlayerRs = existingPlayerStmt.executeQuery()
-
-            val playerId = if (existingPlayerRs.next()) {
-                val existingId = existingPlayerRs.getString("id")
-                val updateStmt = conn.prepareStatement("UPDATE players SET status = 'CONNECTED', updated_at = ? WHERE id = ?")
-                updateStmt.setTimestamp(1, Timestamp(System.currentTimeMillis()))
-                updateStmt.setString(2, existingId)
-                updateStmt.executeUpdate()
-                existingId
-            } else {
-                if (playerCount >= maxPlayers) {
-                    throw IllegalStateException("Room is full (max $maxPlayers players).")
-                }
-                val newId = UUID.randomUUID().toString()
-                val now = Timestamp(System.currentTimeMillis())
-
-                val playerStmt = conn.prepareStatement(
-                    """
-                    INSERT INTO players (id, room_id, display_name, session_user_id, join_order, status, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, 'CONNECTED', ?, ?)
-                    """.trimIndent()
-                )
-                playerStmt.setString(1, newId)
-                playerStmt.setString(2, roomId)
-                playerStmt.setString(3, displayName)
-                playerStmt.setString(4, newId)
-                playerStmt.setInt(5, lastJoinOrder + 1)
-                playerStmt.setTimestamp(6, now)
-                playerStmt.setTimestamp(7, now)
-                playerStmt.executeUpdate()
-                newId
+            if (activePlayerCount(conn, roomId, excludePlayerId = null) >= maxPlayers) {
+                throw IllegalStateException("Room is full (max $maxPlayers players).")
             }
 
-            playerId
+            val orderStmt = conn.prepareStatement("SELECT COALESCE(MAX(join_order), 0), 1 FROM players WHERE room_id = ?")
+            orderStmt.setString(1, roomId)
+            val orderRs = orderStmt.executeQuery()
+            orderRs.next()
+            val lastJoinOrder = orderRs.getInt(1)
+
+            val namesStmt = conn.prepareStatement("SELECT display_name FROM players WHERE room_id = ?")
+            namesStmt.setString(1, roomId)
+            val namesRs = namesStmt.executeQuery()
+            val taken = mutableSetOf<String>()
+            while (namesRs.next()) taken.add(namesRs.getString(1).lowercase())
+            // Two people typing the same name (or leaving it blank) must stay two different players.
+            var uniqueName = displayName.trim().ifBlank { "Player" }
+            var suffix = 2
+            val base = uniqueName
+            while (uniqueName.lowercase() in taken) uniqueName = "$base ${suffix++}"
+
+            val newId = UUID.randomUUID().toString()
+            val now = Timestamp(System.currentTimeMillis())
+            val playerStmt = conn.prepareStatement(
+                """
+                INSERT INTO players (id, room_id, display_name, session_user_id, join_order, status, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 'CONNECTED', ?, ?)
+                """.trimIndent()
+            )
+            playerStmt.setString(1, newId)
+            playerStmt.setString(2, roomId)
+            playerStmt.setString(3, uniqueName)
+            playerStmt.setString(4, newId)
+            playerStmt.setInt(5, lastJoinOrder + 1)
+            playerStmt.setTimestamp(6, now)
+            playerStmt.setTimestamp(7, now)
+            playerStmt.executeUpdate()
+            newId
+        }
+    }
+
+    /** Seats that count towards capacity: everyone who has not been parked as AWAY after a finished match. */
+    private fun activePlayerCount(conn: java.sql.Connection, roomId: String, excludePlayerId: String?): Int {
+        val stmt = conn.prepareStatement(
+            "SELECT COUNT(*) FROM players WHERE room_id = ? AND status <> 'AWAY' AND id <> ?"
+        )
+        stmt.setString(1, roomId)
+        stmt.setString(2, excludePlayerId ?: "")
+        val rs = stmt.executeQuery()
+        rs.next()
+        return rs.getInt(1)
+    }
+
+    /** Reopens a FINISHED room as a fresh lobby. Everyone is parked as AWAY until they ask for a rematch. */
+    private fun resetRoomForRematch(conn: java.sql.Connection, roomId: String) {
+        val now = Timestamp(System.currentTimeMillis())
+        val room = conn.prepareStatement(
+            "UPDATE rooms SET status = 'LOBBY', current_turn_player_id = NULL, turn_deadline = NULL, winners_json = '[]', updated_at = ? WHERE id = ?"
+        )
+        room.setTimestamp(1, now)
+        room.setString(2, roomId)
+        room.executeUpdate()
+
+        val calls = conn.prepareStatement("DELETE FROM calls WHERE room_id = ?")
+        calls.setString(1, roomId)
+        calls.executeUpdate()
+
+        val players = conn.prepareStatement(
+            "UPDATE players SET card = NULL, card_locked = FALSE, marked_numbers = '[]', completed_lines = '[]', status = 'AWAY' WHERE room_id = ?"
+        )
+        players.setString(1, roomId)
+        players.executeUpdate()
+    }
+
+    /** "Play again": the first caller reopens the room, every caller confirms their own seat. */
+    fun rematch(roomCode: String, playerId: String): RoomSnapshot {
+        return DatabaseFactory.query { conn ->
+            val roomStmt = conn.prepareStatement("SELECT id, status, max_players FROM rooms WHERE code = ? FOR UPDATE")
+            roomStmt.setString(1, roomCode.uppercase())
+            val roomRs = roomStmt.executeQuery()
+            if (!roomRs.next()) throw IllegalArgumentException("Room not found.")
+            val roomId = roomRs.getString("id")
+            val status = roomRs.getString("status")
+            val maxPlayers = roomRs.getInt("max_players")
+
+            val memberStmt = conn.prepareStatement("SELECT 1 FROM players WHERE id = ? AND room_id = ?")
+            memberStmt.setString(1, playerId)
+            memberStmt.setString(2, roomId)
+            if (!memberStmt.executeQuery().next()) throw IllegalArgumentException("You are not in this room.")
+
+            when (status) {
+                "FINISHED" -> resetRoomForRematch(conn, roomId)
+                "LOBBY" -> {}
+                else -> throw IllegalStateException("A match is still in progress.")
+            }
+            if (activePlayerCount(conn, roomId, excludePlayerId = playerId) >= maxPlayers) {
+                throw IllegalStateException("Room is full (max $maxPlayers players).")
+            }
+
+            val up = conn.prepareStatement("UPDATE players SET status = 'CONNECTED', updated_at = ? WHERE id = ?")
+            up.setTimestamp(1, Timestamp(System.currentTimeMillis()))
+            up.setString(2, playerId)
+            up.executeUpdate()
+
+            getRoomSnapshotInternal(conn, roomId)
         }
     }
 
@@ -182,9 +227,33 @@ object GameService {
 
             val roomId = roomRs.getString("id")
             val actualHost = roomRs.getString("host_player_id")
-            if (actualHost != hostPlayerId) throw IllegalStateException("Only the host can start the game.")
             if (roomRs.getString("status") != "LOBBY") throw IllegalStateException("Game already started.")
             val turnSeconds = roomRs.getInt("turn_seconds")
+
+            if (actualHost != hostPlayerId) {
+                // Allow a present player to take over only when the host never came back for the rematch.
+                val hostStmt = conn.prepareStatement("SELECT status FROM players WHERE id = ? AND room_id = ?")
+                hostStmt.setString(1, actualHost)
+                hostStmt.setString(2, roomId)
+                val hostRs = hostStmt.executeQuery()
+                val hostGone = !hostRs.next() || hostRs.getString(1) == "AWAY"
+                val meStmt = conn.prepareStatement("SELECT status FROM players WHERE id = ? AND room_id = ?")
+                meStmt.setString(1, hostPlayerId)
+                meStmt.setString(2, roomId)
+                val meRs = meStmt.executeQuery()
+                if (!hostGone || !meRs.next() || meRs.getString(1) == "AWAY") {
+                    throw IllegalStateException("Only the host can start the game.")
+                }
+                val takeOver = conn.prepareStatement("UPDATE rooms SET host_player_id = ? WHERE id = ?")
+                takeOver.setString(1, hostPlayerId)
+                takeOver.setString(2, roomId)
+                takeOver.executeUpdate()
+            }
+
+            // Players who did not ask for the rematch are dropped from this match.
+            val dropAway = conn.prepareStatement("DELETE FROM players WHERE room_id = ? AND status = 'AWAY'")
+            dropAway.setString(1, roomId)
+            dropAway.executeUpdate()
 
             val playersStmt = conn.prepareStatement("SELECT id, card_locked FROM players WHERE room_id = ? ORDER BY join_order ASC")
             playersStmt.setString(1, roomId)
@@ -346,7 +415,8 @@ object GameService {
             var nextTurnId: String? = null
             var nextDeadline: Timestamp? = null
 
-            if (activePlayerIds.size <= 1 || nextSeq >= 25) {
+            val singleWinnerMode = tieMode != "ALLOW_CO_WINNERS"
+            if (activePlayerIds.size <= 1 || nextSeq >= 25 || (singleWinnerMode && winnersList.isNotEmpty())) {
                 // Game Over: assign the final remaining player their rank
                 activePlayerIds.forEach { remId ->
                     if (remId !in winnersList) winnersList.add(remId)
@@ -355,9 +425,7 @@ object GameService {
                 nextTurnId = null
                 nextDeadline = null
             } else {
-                val currentIndex = activePlayerIds.indexOf(currentTurnId)
-                val nextIndex = if (currentIndex != -1) (currentIndex + 1) % activePlayerIds.size else 0
-                nextTurnId = activePlayerIds[nextIndex]
+                nextTurnId = nextActiveAfter(playerIds, activePlayerIds, currentTurnId)
                 nextDeadline = Timestamp(System.currentTimeMillis() + turnSeconds * 1000L)
             }
 
@@ -378,6 +446,16 @@ object GameService {
 
             getRoomSnapshotInternal(conn, roomId)
         }
+    }
+
+    /** Next player after [current] in seating order who has not finished yet (works even if [current] just won or left). */
+    private fun nextActiveAfter(order: List<String>, active: List<String>, current: String?): String {
+        val start = order.indexOf(current)
+        for (step in 1..order.size) {
+            val candidate = order[(start + step) % order.size]
+            if (candidate in active) return candidate
+        }
+        return active.first()
     }
 
     /** Auto-plays a random uncalled number for every room whose turn timer has run out. */
@@ -427,6 +505,9 @@ object GameService {
         val deadlineTs = roomRs.getTimestamp("turn_deadline")
         val maxPlayers = roomRs.getInt("max_players")
         val turnSeconds = roomRs.getInt("turn_seconds")
+        val rankingJson = roomRs.getString("winners_json")
+        val ranking: List<String> = if (rankingJson.isNullOrBlank()) emptyList()
+            else runCatching { json.decodeFromString<List<String>>(rankingJson) }.getOrDefault(emptyList())
 
         val playersStmt = conn.prepareStatement("SELECT * FROM players WHERE room_id = ? ORDER BY join_order ASC")
         playersStmt.setString(1, roomId)
@@ -478,10 +559,15 @@ object GameService {
             players = publicPlayers,
             callHistory = history,
             // Single-winner mode: if several players finish on the same call, the earliest joiner wins.
-            winners = when {
-                status != "FINISHED" -> emptyList()
-                tieMode != "ALLOW_CO_WINNERS" -> winnerIds.take(1)
-                else -> winnerIds
+            // Authoritative finishing order (caller gets priority on a shared finish), not join order.
+            winners = run {
+                val seated = publicPlayers.map { it.id }.toSet()
+                val ordered = ranking.filter { it in seated } + winnerIds.filter { it !in ranking }
+                when {
+                    status != "FINISHED" -> emptyList()
+                    tieMode != "ALLOW_CO_WINNERS" -> ordered.take(1)
+                    else -> ordered
+                }
             },
             maxPlayers = maxPlayers,
             turnSeconds = turnSeconds,
@@ -491,35 +577,81 @@ object GameService {
 
     fun leaveRoom(roomCode: String, playerId: String): RoomSnapshot? {
         return DatabaseFactory.query { conn ->
-            val roomStmt = conn.prepareStatement("SELECT id, host_player_id, status FROM rooms WHERE code = ? FOR UPDATE")
+            val roomStmt = conn.prepareStatement(
+                "SELECT id, host_player_id, status, current_turn_player_id, turn_seconds, winners_json FROM rooms WHERE code = ? FOR UPDATE"
+            )
             roomStmt.setString(1, roomCode.uppercase())
             val roomRs = roomStmt.executeQuery()
             if (!roomRs.next()) return@query null
 
             val roomId = roomRs.getString("id")
             val hostId = roomRs.getString("host_player_id")
+            val status = roomRs.getString("status")
+            val currentTurnId = roomRs.getString("current_turn_player_id")
+            val turnSeconds = roomRs.getInt("turn_seconds")
+            val winnersJson = roomRs.getString("winners_json")
+
+            fun seatOrder(): List<String> {
+                val st = conn.prepareStatement("SELECT id FROM players WHERE room_id = ? ORDER BY join_order ASC")
+                st.setString(1, roomId)
+                val rs = st.executeQuery()
+                val ids = mutableListOf<String>()
+                while (rs.next()) ids.add(rs.getString(1))
+                return ids
+            }
+
+            val orderBefore = seatOrder()
+            if (playerId !in orderBefore) return@query getRoomSnapshotInternal(conn, roomId)
 
             val delStmt = conn.prepareStatement("DELETE FROM players WHERE id = ? AND room_id = ?")
             delStmt.setString(1, playerId)
             delStmt.setString(2, roomId)
             delStmt.executeUpdate()
 
-            val remStmt = conn.prepareStatement("SELECT id FROM players WHERE room_id = ? ORDER BY join_order ASC")
-            remStmt.setString(1, roomId)
-            val remRs = remStmt.executeQuery()
-            val remainingIds = mutableListOf<String>()
-            while (remRs.next()) remainingIds.add(remRs.getString(1))
+            val remainingIds = seatOrder()
+            val now = Timestamp(System.currentTimeMillis())
 
             if (remainingIds.isEmpty()) {
-                val closeStmt = conn.prepareStatement("UPDATE rooms SET status = 'FINISHED' WHERE id = ?")
+                val closeStmt = conn.prepareStatement("UPDATE rooms SET status = 'FINISHED', current_turn_player_id = NULL, turn_deadline = NULL WHERE id = ?")
                 closeStmt.setString(1, roomId)
                 closeStmt.executeUpdate()
-            } else if (hostId == playerId) {
-                val newHostId = remainingIds.first()
-                val updateHostStmt = conn.prepareStatement("UPDATE rooms SET host_player_id = ? WHERE id = ?")
-                updateHostStmt.setString(1, newHostId)
-                updateHostStmt.setString(2, roomId)
-                updateHostStmt.executeUpdate()
+            } else {
+                if (hostId == playerId) {
+                    val updateHostStmt = conn.prepareStatement("UPDATE rooms SET host_player_id = ? WHERE id = ?")
+                    updateHostStmt.setString(1, remainingIds.first())
+                    updateHostStmt.setString(2, roomId)
+                    updateHostStmt.executeUpdate()
+                }
+
+                if (status == "PLAYING") {
+                    val ranked: MutableList<String> = (if (winnersJson.isNullOrBlank()) emptyList()
+                        else runCatching { json.decodeFromString<List<String>>(winnersJson) }.getOrDefault(emptyList())
+                        ).filter { it in remainingIds }.toMutableList()
+                    val active = remainingIds.filter { it !in ranked }
+
+                    if (active.size <= 1) {
+                        // Not enough opponents left: the match ends right away (last one standing is ranked last/first by forfeit).
+                        active.forEach { ranked.add(it) }
+                        val finish = conn.prepareStatement(
+                            "UPDATE rooms SET status = 'FINISHED', current_turn_player_id = NULL, turn_deadline = NULL, winners_json = ?, updated_at = ? WHERE id = ?"
+                        )
+                        finish.setString(1, json.encodeToString(ranked))
+                        finish.setTimestamp(2, now)
+                        finish.setString(3, roomId)
+                        finish.executeUpdate()
+                    } else if (currentTurnId == playerId) {
+                        // It was the leaver's turn: hand over immediately instead of waiting for the timer.
+                        val next = nextActiveAfter(orderBefore, active, playerId)
+                        val turn = conn.prepareStatement(
+                            "UPDATE rooms SET current_turn_player_id = ?, turn_deadline = ?, updated_at = ? WHERE id = ?"
+                        )
+                        turn.setString(1, next)
+                        turn.setTimestamp(2, Timestamp(System.currentTimeMillis() + turnSeconds * 1000L))
+                        turn.setTimestamp(3, now)
+                        turn.setString(4, roomId)
+                        turn.executeUpdate()
+                    }
+                }
             }
 
             getRoomSnapshotInternal(conn, roomId)

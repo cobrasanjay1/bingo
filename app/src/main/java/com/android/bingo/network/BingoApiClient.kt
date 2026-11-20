@@ -165,6 +165,14 @@ class BingoApiClient(
         }.getOrDefault(false)
     }
 
+    suspend fun rematch(roomCode: String, playerId: String): Result<RoomSnapshot> = runCatching {
+        val res = client.post("$serverUrl/api/rooms/${roomCode.uppercase()}/rematch") {
+            header("X-Player-ID", playerId)
+        }
+        if (!res.status.isSuccess()) res.fail("Could not start a rematch.")
+        res.body()
+    }
+
     suspend fun leaveRoom(
         roomCode: String,
         playerId: String

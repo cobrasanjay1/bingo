@@ -54,6 +54,8 @@ fun Route.webSocketRoutes() {
                             send(Frame.Text(json.encodeToString(WsMessage(type = "PONG"))))
                         }
                         "CALL_NUMBER" -> {
+                            // A socket without a player id must never be able to play for the current turn.
+                            if (playerId == null) throw IllegalStateException("Missing player id.")
                             val callReq = json.decodeFromString<com.android.bingo.backend.models.CallNumberRequest>(msg.payload)
                             val updatedSnapshot = GameService.processCall(code, playerId, callReq.number)
                             broadcastToRoom(code, WsMessage(

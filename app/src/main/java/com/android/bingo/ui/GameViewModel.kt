@@ -398,6 +398,7 @@ class GameViewModel : ViewModel() {
                     json.decodeFromString<com.android.bingo.backend.models.ErrorPayload>(msg.payload).message
                 }.getOrDefault("Something went wrong")
                 _uiState.update { it.copy(errorMessage = sanitizeError(text)) }
+                resyncFromServer()
             }
         }
     }
@@ -433,7 +434,8 @@ class GameViewModel : ViewModel() {
         }
 
         val turnIndex = updatedPlayers.indexOfFirst { it.id == snapshot.currentTurnPlayerId }.coerceAtLeast(0)
-        val winningPlayers = updatedPlayers.filter { it.id in snapshot.winners }
+        // Keep the server's finishing order (1st place first); filtering the player list would lose it.
+        val winningPlayers = snapshot.winners.mapNotNull { id -> updatedPlayers.firstOrNull { it.id == id } }
 
         val newScreenState = when (snapshot.status) {
             "LOBBY" -> if (state.screenState == GameScreenState.CARD_SETUP) GameScreenState.CARD_SETUP else GameScreenState.LOBBY
@@ -575,8 +577,23 @@ class GameViewModel : ViewModel() {
             if (!sentWs) {
                 // Fallback to HTTP REST if WebSocket is reconnecting
                 apiClient.callNumber(state.roomCode, state.myPlayerId, number)
-                    .onFailure { err -> _uiState.update { it.copy(errorMessage = err.message) } }
+                    .onFailure { err ->
+                        _uiState.update { it.copy(errorMessage = err.message) }
+                        resyncFromServer()
+                    }
             }
+        }
+    }
+
+    /**
+     * The optimistic call update can disagree with the server (rejected call, timer auto-play won the race).
+     * Re-read the authoritative snapshot so the board never shows a line that does not exist.
+     */
+    private fun resyncFromServer() {
+        val s = _uiState.value
+        if (s.gameMode != GameMode.ONLINE_MULTIPLAYER || s.roomCode.isBlank()) return
+        viewModelScope.launch {
+            apiClient.getRoomSnapshot(s.roomCode).onSuccess { applyRoomSnapshot(it) }
         }
     }
 
@@ -614,6 +631,7 @@ class GameViewModel : ViewModel() {
             maxPlayers = s.maxPlayers
         ) { type, snapshot -> onOfflineEvent(type, snapshot) }
         offlineHost = host
+        host.onKick = { endpointId -> svc.disconnect(endpointId) }
 
         svc.listener = object : NearbyService.Listener {
             override fun onPeerConnected(endpointId: String, name: String) {
@@ -629,6 +647,7 @@ class GameViewModel : ViewModel() {
                 val error = when (message.type) {
                     "LOCK_CARD" -> runCatching { json.decodeFromString<LockCardRequest>(message.payload) }
                         .getOrNull()?.let { host.lockCard(fromEndpointId, it.cardCells) } ?: "Bad card."
+                    "REMATCH" -> host.rematch(fromEndpointId)
                     "CALL_NUMBER" -> runCatching { json.decodeFromString<CallNumberRequest>(message.payload) }
                         .getOrNull()?.let { host.call(fromEndpointId, it.number) } ?: "Bad call."
                     else -> null
@@ -729,16 +748,52 @@ class GameViewModel : ViewModel() {
         val state = _uiState.value
         if (state.gameMode == GameMode.LOCAL_BOTS) {
             goToCardSetup()
-        } else {
-            // Re-use same room code and return to Lobby for another match with the same players
+        } else if (state.gameMode == GameMode.NEARBY) {
+            val card = generateCard()
             _uiState.update {
                 it.copy(
                     screenState = GameScreenState.LOBBY,
                     callHistory = emptyList(),
                     winners = emptyList(),
-                    playerCard = generateCard(),
-                    lockedCard = null
+                    playerCard = card,
+                    lockedCard = null,
+                    errorMessage = null
                 )
+            }
+            val host = offlineHost
+            if (host != null) {
+                host.rematch(state.myPlayerId)
+                host.lockCard(state.myPlayerId, card.cells)
+                _uiState.update { it.copy(lockedCard = card) }
+            } else {
+                hostEndpointId?.let { target ->
+                    nearby?.send(target, WsMessage(type = "REMATCH", playerId = state.myPlayerId))
+                }
+                sendNearbyLock(card)
+            }
+        } else {
+            // Online: the server reopens the finished room; every player confirms with their own rematch call
+            // and re-locks a fresh card, so the card on screen always matches the one the server holds.
+            val card = generateCard()
+            _uiState.update {
+                it.copy(
+                    callHistory = emptyList(),
+                    winners = emptyList(),
+                    playerCard = card,
+                    lockedCard = null,
+                    errorMessage = null,
+                    isLoading = true
+                )
+            }
+            viewModelScope.launch {
+                apiClient.rematch(state.roomCode, state.myPlayerId)
+                    .onSuccess {
+                        _uiState.update { it.copy(isLoading = false, screenState = GameScreenState.LOBBY) }
+                        lockCurrentCardOnline(state.roomCode, state.myPlayerId)
+                    }
+                    .onFailure { err ->
+                        _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                    }
             }
         }
     }

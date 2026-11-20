@@ -51,11 +51,18 @@ class OfflineHost(
     private var deadlineMs: Long? = null
     private var timer: Job? = null
 
+    /** Seats parked after a finished match until their owner asks for a rematch. */
+    private val away = mutableSetOf<String>()
+    private var winnerOrder: List<String> = emptyList()
+
+    /** Called for seats dropped at start because they never confirmed the rematch. */
+    var onKick: (String) -> Unit = {}
+
     init {
         seats[hostId] = Seat(hostId, hostName)
     }
 
-    @Synchronized fun canAccept(): Boolean = status == "LOBBY" && seats.size < maxPlayers
+    @Synchronized fun canAccept(): Boolean = status == "LOBBY" && (seats.size - away.size) < maxPlayers
 
     @Synchronized fun addPlayer(id: String, name: String): Boolean {
         if (!canAccept()) return false
@@ -66,6 +73,7 @@ class OfflineHost(
 
     @Synchronized fun removePlayer(id: String) {
         if (id == hostId) return
+        away.remove(id)
         if (status == "LOBBY") {
             seats.remove(id)
         } else {
@@ -78,6 +86,8 @@ class OfflineHost(
     /** Returns an error message, or null on success. */
     @Synchronized fun lockCard(id: String, cells: List<Int>): String? {
         val seat = seats[id] ?: return "Unknown player."
+        // A card that arrives before the REMATCH message must still count as the rematch.
+        if (status == "FINISHED") rematch(id)
         if (status != "LOBBY") return "Cards are locked once the game starts."
         val card = Card(cells)
         if (!isValidCard(card)) return "Invalid card."
@@ -86,10 +96,36 @@ class OfflineHost(
         return null
     }
 
+    /** "Play again": the first caller reopens the lobby, every caller confirms their own seat. */
+    @Synchronized fun rematch(id: String): String? {
+        if (id !in seats) return "Unknown player."
+        when (status) {
+            "FINISHED" -> {
+                status = "LOBBY"
+                calls.clear()
+                currentTurnId = null
+                deadlineMs = null
+                winnerOrder = emptyList()
+                timer?.cancel()
+                seats.values.forEach { it.card = null; it.marked = emptySet(); it.lines = emptySet() }
+                away.clear()
+                away.addAll(seats.keys)
+            }
+            "LOBBY" -> {}
+            else -> return "A match is still in progress."
+        }
+        away.remove(id)
+        publish("SNAPSHOT")
+        return null
+    }
+
     @Synchronized fun start(requesterId: String): String? {
         if (requesterId != hostId) return "Only the host can start the game."
         if (status != "LOBBY") return "Game already started."
-        if (seats.size < 2) return "At least 2 players are required to start."
+        away.remove(hostId)
+        if (seats.size - away.size < 2) return "At least 2 players are required to start."
+        away.toList().forEach { seats.remove(it); onKick(it) }
+        away.clear()
         seats.values.forEach { if (it.card == null) it.card = generateCard() }
         status = "PLAYING"
         currentTurnId = seats.keys.first()
@@ -115,6 +151,10 @@ class OfflineHost(
 
         val finished = seats.values.any { isWinner(it.lines.size) } || calls.size >= 25
         if (finished) {
+            // Whoever made the finishing call is ranked first on a shared finish.
+            val actor = callerId ?: currentTurnId
+            winnerOrder = seats.values.filter { isWinner(it.lines.size) }.map { it.id }
+                .sortedBy { if (it == actor) 0 else 1 }
             status = "FINISHED"
             currentTurnId = null
             deadlineMs = null
@@ -168,7 +208,7 @@ class OfflineHost(
     private fun publish(type: String) = onEvent(type, snapshot())
 
     fun snapshot(): RoomSnapshot = synchronized(this) {
-        val winners = seats.values.filter { isWinner(it.lines.size) }.map { it.id }
+        val winners = winnerOrder
         RoomSnapshot(
             roomCode = "NEARBY",
             status = status,

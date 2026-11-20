@@ -111,6 +111,15 @@ fun Route.roomRoutes() {
             call.respond(HttpStatusCode.OK, snapshot)
         }
 
+        // Play again (rematch): reopen a finished room and confirm this player's seat
+        post("/{code}/rematch") {
+            val code = call.parameters["code"] ?: return@post call.respond(HttpStatusCode.BadRequest, "Missing room code")
+            val playerId = call.request.headers["X-Player-ID"] ?: return@post call.respond(HttpStatusCode.Unauthorized, "Missing X-Player-ID header")
+            val snapshot = GameService.rematch(code, playerId)
+            broadcastToRoom(code, snapshotMessage("SNAPSHOT", code, playerId, snapshot))
+            call.respond(HttpStatusCode.OK, snapshot)
+        }
+
         // Leave Room
         post("/{code}/leave") {
             val code = call.parameters["code"] ?: return@post call.respond(HttpStatusCode.BadRequest, "Missing room code")
