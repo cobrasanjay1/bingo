@@ -537,6 +537,30 @@ object GameService {
         )
     }
 
+    /**
+     * Host closes the room: the room, its players and its calls are deleted. Closing an already
+     * closed/unknown room is a no-op so a retried request is harmless.
+     */
+    fun closeRoom(roomCode: String, requesterId: String) {
+        DatabaseFactory.query { conn ->
+            val stmt = conn.prepareStatement("SELECT id, host_player_id FROM rooms WHERE code = ? FOR UPDATE")
+            stmt.setString(1, roomCode.uppercase())
+            val rs = stmt.executeQuery()
+            if (!rs.next()) return@query
+            if (rs.getString("host_player_id") != requesterId) {
+                throw IllegalStateException("Only the host can close the room.")
+            }
+            deleteRoomRows(conn, rs.getString("id"))
+        }
+    }
+
+    /** players, calls and room_events are removed by ON DELETE CASCADE. */
+    private fun deleteRoomRows(conn: java.sql.Connection, roomId: String) {
+        val del = conn.prepareStatement("DELETE FROM rooms WHERE id = ?")
+        del.setString(1, roomId)
+        del.executeUpdate()
+    }
+
     fun leaveRoom(roomCode: String, playerId: String): RoomSnapshot? {
         return DatabaseFactory.query { conn ->
             val roomStmt = conn.prepareStatement(
@@ -574,9 +598,9 @@ object GameService {
             val now = Timestamp(System.currentTimeMillis())
 
             if (remainingIds.isEmpty()) {
-                val closeStmt = conn.prepareStatement("UPDATE rooms SET status = 'FINISHED', current_turn_player_id = NULL, turn_deadline = NULL WHERE id = ?")
-                closeStmt.setString(1, roomId)
-                closeStmt.executeUpdate()
+                // Nobody left: do not keep an empty room (and its code) around.
+                deleteRoomRows(conn, roomId)
+                return@query null
             } else {
                 if (hostId == playerId) {
                     val updateHostStmt = conn.prepareStatement("UPDATE rooms SET host_player_id = ? WHERE id = ?")

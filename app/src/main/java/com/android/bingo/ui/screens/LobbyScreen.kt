@@ -57,7 +57,6 @@ import com.android.bingo.ui.theme.BingoSurface
 @Composable
 fun LobbyScreen(
     state: GameUiState,
-    onBack: () -> Unit,
     onGoToCardSetup: () -> Unit,
     onStartGame: () -> Unit,
     onLeaveRoom: () -> Unit,
@@ -65,6 +64,33 @@ fun LobbyScreen(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val isNearby = state.gameMode == GameMode.NEARBY
+
+    // Back (system gesture, header arrow, "Leave room") always asks first. The host closes the room, a guest leaves it.
+    val showExitDialog = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.activity.compose.BackHandler { showExitDialog.value = true }
+    if (showExitDialog.value) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showExitDialog.value = false },
+            title = { Text(if (state.isHost) "Close this room?" else "Leave this room?") },
+            text = {
+                Text(
+                    when {
+                        state.isHost && isNearby -> "Nearby players will be disconnected and the game is closed."
+                        state.isHost -> "The room will be closed for everyone and its code will stop working."
+                        else -> "You will leave the lobby. You can join again with the room code while it is open."
+                    }
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showExitDialog.value = false; onLeaveRoom() }) {
+                    Text(if (state.isHost) "Close room" else "Leave")
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showExitDialog.value = false }) { Text("Stay") }
+            }
+        )
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -76,7 +102,7 @@ fun LobbyScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            AppHeader(title = "Game Lobby", onBack = onBack)
+            AppHeader(title = "Game Lobby", onBack = { showExitDialog.value = true })
             ErrorBanner(message = state.errorMessage, onDismiss = onDismissError)
 
             Column(
@@ -326,12 +352,12 @@ fun LobbyScreen(
                     )
 
                     Text(
-                        text = "Leave room",
+                        text = if (state.isHost) "Close room" else "Leave room",
                         fontSize = 11.sp,
                         color = BingoDanger,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
-                            .clickable { onLeaveRoom() }
+                            .clickable { showExitDialog.value = true }
                             .padding(8.dp)
                     )
                 }

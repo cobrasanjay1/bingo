@@ -37,6 +37,13 @@ class GameViewModel : ViewModel() {
     private var botTurnJob: Job? = null
     private var wsJob: Job? = null
 
+    /**
+     * Bumped every time a room session ends (leave, close, back). Network replies and socket
+     * messages from an older session are ignored, so a late snapshot can never pull the user back
+     * into a room screen they already left.
+     */
+    private var sessionId = 0
+
     // Nearby (offline) play
     private var nearby: NearbyService? = null
     private var offlineHost: OfflineHost? = null
@@ -155,6 +162,8 @@ class GameViewModel : ViewModel() {
     fun goToCardSetup() {
         _uiState.update {
             it.copy(
+                // A local match remembers the screen it was started from; rooms keep the entry they already have.
+                entryScreen = if (!it.isNetworked && (it.screenState == GameScreenState.CREATE_ROOM || it.screenState == GameScreenState.HOME)) it.screenState else it.entryScreen,
                 screenState = GameScreenState.CARD_SETUP,
                 // In a room, edit the card you already locked instead of silently swapping it for a random one.
                 playerCard = if (it.isNetworked && it.lockedCard != null) it.lockedCard else generateCard()
@@ -309,6 +318,7 @@ class GameViewModel : ViewModel() {
 
     fun createOnlineRoom() {
         val state = _uiState.value
+        val session = ++sessionId
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
         viewModelScope.launch {
@@ -319,12 +329,18 @@ class GameViewModel : ViewModel() {
                 turnSeconds = state.turnDurationSeconds
             )
                 .onSuccess { res ->
+                    if (session != sessionId) {
+                        // The user backed out while the room was being created: do not leave it dangling.
+                        apiClient.closeRoom(res.roomCode, res.playerId)
+                        return@onSuccess
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             roomCode = res.roomCode,
                             myPlayerId = res.playerId,
                             isHost = true,
+                            entryScreen = GameScreenState.CREATE_ROOM,
                             screenState = GameScreenState.LOBBY
                         )
                     }
@@ -340,17 +356,23 @@ class GameViewModel : ViewModel() {
     fun joinOnlineRoom() {
         val state = _uiState.value
         if (state.joinRoomInput.length < 5) return
+        val session = ++sessionId
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
         viewModelScope.launch {
             apiClient.joinRoom(state.joinRoomInput, state.resolvedName)
                 .onSuccess { res ->
+                    if (session != sessionId) {
+                        apiClient.leaveRoom(res.roomCode, res.playerId)
+                        return@onSuccess
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             roomCode = res.roomCode,
                             myPlayerId = res.playerId,
                             isHost = false,
+                            entryScreen = GameScreenState.JOIN_ROOM,
                             screenState = GameScreenState.LOBBY
                         )
                     }
@@ -366,20 +388,22 @@ class GameViewModel : ViewModel() {
     /** The server auto-locks a random card if we never send one, which would not match what we show. */
     private suspend fun lockCurrentCardOnline(roomCode: String, playerId: String) {
         val card = _uiState.value.playerCard
+        val session = sessionId
         apiClient.lockCard(roomCode, playerId, card.cells)
-            .onSuccess { _uiState.update { it.copy(lockedCard = card) } }
+            .onSuccess { if (session == sessionId) _uiState.update { it.copy(lockedCard = card) } }
             .onFailure { err -> _uiState.update { it.copy(errorMessage = err.message) } }
     }
 
     private fun connectOnlineWebSocket(roomCode: String, playerId: String) {
         wsJob?.cancel()
+        val session = sessionId
         wsJob = apiClient.connectWebSocket(
             scope = viewModelScope,
             roomCode = roomCode,
             playerId = playerId,
             onConnection = { up -> _uiState.update { it.copy(connected = up) } }
         ) { msg ->
-            handleWebSocketMessage(msg)
+            if (session == sessionId) handleWebSocketMessage(msg)
         }
     }
 
@@ -398,10 +422,21 @@ class GameViewModel : ViewModel() {
                 _uiState.update { it.copy(myPlayerId = msg.playerId.orEmpty()) }
                 sendNearbyLock(_uiState.value.playerCard)
             }
+            "ROOM_CLOSED" -> {
+                // The host closed the room (online or nearby): go back to where the user came from.
+                if (!_uiState.value.isHost) {
+                    endSession(_uiState.value.entryScreen.ifNotRoom(), "The host closed the room.", callServer = false)
+                }
+            }
             "ERROR" -> {
                 val text = runCatching {
                     json.decodeFromString<com.android.bingo.backend.models.ErrorPayload>(msg.payload).message
                 }.getOrDefault("Something went wrong")
+                if (_uiState.value.roomCode.isNotBlank() && text.contains("not found", ignoreCase = true)) {
+                    // Reconnected to a room that no longer exists.
+                    endSession(_uiState.value.entryScreen.ifNotRoom(), "This room no longer exists.", callServer = false)
+                    return
+                }
                 _uiState.update { it.copy(errorMessage = sanitizeError(text)) }
                 resyncFromServer()
             }
@@ -419,6 +454,8 @@ class GameViewModel : ViewModel() {
 
     private fun applyRoomSnapshot(snapshot: RoomSnapshot) {
         val state = _uiState.value
+        // No active room (the user already left) or a snapshot of some other room: ignore it.
+        if (state.roomCode.isBlank() || !snapshot.roomCode.equals(state.roomCode, ignoreCase = true)) return
         val myCard = state.lockedCard ?: state.playerCard
 
         // Only our own card is known on this device. Opponents are shown from the
@@ -580,18 +617,6 @@ class GameViewModel : ViewModel() {
         }
     }
 
-    /** Back arrow on card setup: networked rooms return to the lobby (not Home) and drop unlocked edits. */
-    fun backFromCardSetup() {
-        val state = _uiState.value
-        if (state.isNetworked && state.roomCode.isNotBlank()) {
-            _uiState.update {
-                it.copy(playerCard = it.lockedCard ?: it.playerCard, screenState = GameScreenState.LOBBY)
-            }
-        } else {
-            backToHome()
-        }
-    }
-
     fun callOnlineNumber(number: Int) {
         val state = _uiState.value
         if (!state.isHumanTurn) return
@@ -718,8 +743,14 @@ class GameViewModel : ViewModel() {
         }
         svc.startAdvertising(s.resolvedName) { host.canAccept() }
 
+        sessionId++
         _uiState.update {
-            it.copy(myPlayerId = hostId, isHost = true, roomCode = "NEARBY", screenState = GameScreenState.LOBBY, errorMessage = null)
+            it.copy(
+                myPlayerId = hostId, isHost = true, roomCode = "NEARBY", errorMessage = null,
+                gameMode = GameMode.NEARBY,
+                entryScreen = if (it.screenState == GameScreenState.NEARBY) GameScreenState.NEARBY else GameScreenState.CREATE_ROOM,
+                screenState = GameScreenState.LOBBY
+            )
         }
         host.lockCard(hostId, s.playerCard.cells)
         _uiState.update { it.copy(lockedCard = it.playerCard) }
@@ -737,10 +768,20 @@ class GameViewModel : ViewModel() {
             override fun onPeerConnected(endpointId: String, name: String) {
                 hostEndpointId = endpointId
                 svc.stopDiscovery()
-                _uiState.update { it.copy(screenState = GameScreenState.LOBBY, roomCode = "NEARBY", isHost = false, connected = true, nearbyStatus = "") }
+                sessionId++
+                _uiState.update {
+                    it.copy(
+                        gameMode = GameMode.NEARBY, screenState = GameScreenState.LOBBY, roomCode = "NEARBY", isHost = false,
+                        connected = true, nearbyStatus = "",
+                        entryScreen = if (it.screenState == GameScreenState.NEARBY) GameScreenState.NEARBY else GameScreenState.JOIN_ROOM
+                    )
+                }
             }
             override fun onPeerDisconnected(endpointId: String) {
-                _uiState.update { it.copy(connected = false, errorMessage = "Disconnected from the host.") }
+                val s = _uiState.value
+                if (s.roomCode.isNotBlank()) {
+                    endSession(s.entryScreen.ifNotRoom(), "Disconnected from the host.", callServer = false)
+                }
             }
             override fun onMessage(fromEndpointId: String, message: WsMessage) = handleWebSocketMessage(message)
             override fun onError(message: String) = failNearby(message)
@@ -855,15 +896,163 @@ class GameViewModel : ViewModel() {
         }
     }
 
-    fun backToHome() {
-        val code = _uiState.value.roomCode
-        val pid = _uiState.value.myPlayerId
-        if (code.isNotBlank() && pid.isNotBlank()) {
-            viewModelScope.launch { apiClient.leaveRoom(code, pid) }
+    // --- NAVIGATION (system back and on-screen back arrows) ---
+
+    /** A "back" target must be a pre-room screen; never a room screen. */
+    private fun GameScreenState.ifNotRoom(): GameScreenState = when (this) {
+        GameScreenState.CREATE_ROOM, GameScreenState.JOIN_ROOM, GameScreenState.NEARBY -> this
+        else -> GameScreenState.HOME
+    }
+
+    /**
+     * One place that decides what "back" means, so system back, the header arrow and the in-game
+     * back all behave the same: go to the PREVIOUS screen, not Home.
+     */
+    fun navigateBack() {
+        val s = _uiState.value
+        when (s.screenState) {
+            GameScreenState.HOME -> Unit
+            GameScreenState.CREATE_ROOM,
+            GameScreenState.JOIN_ROOM,
+            GameScreenState.NEARBY,
+            GameScreenState.SETTINGS -> leavePreRoomScreen()
+            GameScreenState.CARD_SETUP -> backFromCardSetup()
+            GameScreenState.LOBBY -> leaveRoomOrClose()
+            GameScreenState.PLAYING -> leaveMatch()
+            GameScreenState.FINISHED -> leaveMatch()
         }
-        stopTimerAndBotJob()
+    }
+
+    /** Create / Join / Nearby / Settings: cancel anything in flight and return to Home. */
+    private fun leavePreRoomScreen() {
+        sessionId++ // a room that is still being created/joined is discarded (and cleaned up) when the reply arrives
+        nearby?.stopDiscovery()
+        _uiState.update {
+            it.copy(screenState = GameScreenState.HOME, isLoading = false, nearbyHosts = emptyList(), nearbyStatus = "", errorMessage = null)
+        }
+    }
+
+    /** Card setup: back to the lobby inside a room, or to the screen the local match was started from. */
+    fun backFromCardSetup() {
+        val state = _uiState.value
+        if (state.isNetworked && state.roomCode.isNotBlank()) {
+            _uiState.update {
+                it.copy(playerCard = it.lockedCard ?: it.playerCard, screenState = GameScreenState.LOBBY)
+            }
+        } else {
+            _uiState.update {
+                it.copy(
+                    screenState = if (it.entryScreen == GameScreenState.CARD_SETUP) GameScreenState.CREATE_ROOM else it.entryScreen,
+                    errorMessage = null
+                )
+            }
+        }
+    }
+
+    /**
+     * Lobby back: the host CLOSES the room (deleted on the server, guests are told), a guest LEAVES it.
+     * The screen asks for confirmation before calling this.
+     */
+    fun leaveRoomOrClose() {
+        val s = _uiState.value
+        endSession(s.entryScreen.ifNotRoom(), message = null, callServer = true, closeRoom = s.isHost)
+    }
+
+    /** Game / result back: leave the running match and go to the previous screen. */
+    fun leaveMatch() {
+        val s = _uiState.value
+        if (s.isNetworked) {
+            endSession(s.entryScreen.ifNotRoom(), message = null, callServer = true, closeRoom = false)
+        } else {
+            stopTimerAndBotJob()
+            val destination = if (s.screenState == GameScreenState.FINISHED) GameScreenState.CREATE_ROOM else GameScreenState.CARD_SETUP
+            _uiState.update {
+                it.copy(
+                    screenState = destination,
+                    // Create Room is an online/rules screen; only the card setup stays in bot mode.
+                    gameMode = if (destination == GameScreenState.CARD_SETUP) GameMode.LOCAL_BOTS else GameMode.ONLINE_MULTIPLAYER,
+                    players = emptyList(),
+                    callHistory = emptyList(),
+                    winners = emptyList(),
+                    currentTurnIndex = 0,
+                    playerCard = generateCard()
+                )
+            }
+        }
+    }
+
+    /**
+     * Ends the current room session. Order matters: invalidate the session and stop the socket FIRST, so
+     * no late snapshot can re-open the lobby, then tell the server, then change the screen.
+     */
+    private fun endSession(
+        destination: GameScreenState,
+        message: String?,
+        callServer: Boolean,
+        closeRoom: Boolean = false
+    ) {
+        val s = _uiState.value
+        sessionId++
         wsJob?.cancel()
-        stopNearby()
+        wsJob = null
+        stopTimerAndBotJob()
+
+        if (callServer && s.gameMode == GameMode.ONLINE_MULTIPLAYER && s.roomCode.isNotBlank() && s.myPlayerId.isNotBlank()) {
+            val code = s.roomCode
+            val pid = s.myPlayerId
+            viewModelScope.launch {
+                if (closeRoom) apiClient.closeRoom(code, pid) else apiClient.leaveRoom(code, pid)
+            }
+        }
+        if (s.gameMode == GameMode.NEARBY) {
+            val host = offlineHost
+            if (closeRoom && host != null) {
+                // Tell guests why, give the message a moment to go out, then drop the connections.
+                nearby?.broadcast(WsMessage(type = "ROOM_CLOSED", roomCode = "NEARBY", payload = ""))
+                viewModelScope.launch {
+                    delay(300)
+                    stopNearby()
+                }
+                offlineHost?.shutdown()
+                offlineHost = null
+            } else {
+                stopNearby()
+            }
+        }
+
+        _uiState.update {
+            it.copy(
+                screenState = destination,
+                gameMode = GameMode.ONLINE_MULTIPLAYER,
+                players = emptyList(),
+                currentTurnIndex = 0,
+                callHistory = emptyList(),
+                winners = emptyList(),
+                roomCode = "",
+                myPlayerId = "",
+                isHost = false,
+                lockedCard = null,
+                playerCard = generateCard(),
+                turnDeadlineMs = null,
+                connected = true,
+                isLoading = false,
+                nearbyHosts = emptyList(),
+                nearbyStatus = "",
+                errorMessage = message
+            )
+        }
+    }
+
+    /** Explicit "Back to home" button: leave whatever session exists and go Home with settings kept. */
+    fun backToHome() {
+        val s = _uiState.value
+        if (s.roomCode.isNotBlank()) {
+            endSession(GameScreenState.HOME, message = null, callServer = true, closeRoom = false)
+        } else {
+            sessionId++
+            stopTimerAndBotJob()
+            stopNearby()
+        }
         // Keep the user's identity and settings; only the game/session state is reset.
         _uiState.update {
             GameUiState(

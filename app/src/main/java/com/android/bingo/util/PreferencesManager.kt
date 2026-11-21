@@ -32,7 +32,7 @@ class PreferencesManager(context: Context) {
         set(value) = prefs.edit().putInt("bot_count", value).apply()
 
     var maxPlayers: Int
-        get() = prefs.getInt("max_players", 4)
+        get() = prefs.getInt("max_players", 2)
         set(value) = prefs.edit().putInt("max_players", value).apply()
 
     var includeDiagonals: Boolean

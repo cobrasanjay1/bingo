@@ -28,7 +28,7 @@ data class GameUiState(
     val gameMode: GameMode = GameMode.LOCAL_BOTS,
     val playerName: String = "Player",
     val botCount: Int = 1,
-    val maxPlayers: Int = 4,
+    val maxPlayers: Int = 2,
     val includeDiagonals: Boolean = true,
     val turnDurationSeconds: Int = 30,
     val playerCard: Card = generateCard(),
@@ -45,6 +45,8 @@ data class GameUiState(
     val roomCode: String = "",
     val myPlayerId: String = "",
     val isHost: Boolean = false,
+    /** Screen the current room / local match was started from; "back" returns here. */
+    val entryScreen: GameScreenState = GameScreenState.HOME,
     val joinRoomInput: String = "",
     val isLoading: Boolean = false,
     val errorMessage: String? = null,

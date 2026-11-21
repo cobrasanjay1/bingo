@@ -105,6 +105,11 @@ fun Route.webSocketRoutes() {
     }
 }
 
+/** Drops the server-side socket registry of a room that no longer exists. */
+fun closeRoomSessions(roomCode: String) {
+    roomSessions.remove(roomCode.uppercase())
+}
+
 suspend fun broadcastToRoom(roomCode: String, message: WsMessage) {
     val sessions = roomSessions[roomCode.uppercase()] ?: return
     val text = json.encodeToString(message)

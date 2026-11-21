@@ -120,6 +120,16 @@ fun Route.roomRoutes() {
             call.respond(HttpStatusCode.OK, snapshot)
         }
 
+        // Close Room (host only): removes the room and tells everyone still connected
+        post("/{code}/close") {
+            val code = call.parameters["code"] ?: return@post call.respond(HttpStatusCode.BadRequest, "Missing room code")
+            val playerId = call.request.headers["X-Player-ID"] ?: return@post call.respond(HttpStatusCode.Unauthorized, "Missing X-Player-ID header")
+            GameService.closeRoom(code, playerId)
+            broadcastToRoom(code, WsMessage(type = "ROOM_CLOSED", roomCode = code.uppercase(), playerId = playerId, payload = ""))
+            closeRoomSessions(code)
+            call.respond(HttpStatusCode.OK, mapOf("status" to "CLOSED"))
+        }
+
         // Leave Room
         post("/{code}/leave") {
             val code = call.parameters["code"] ?: return@post call.respond(HttpStatusCode.BadRequest, "Missing room code")

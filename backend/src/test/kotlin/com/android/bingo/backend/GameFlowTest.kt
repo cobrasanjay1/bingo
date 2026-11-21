@@ -181,4 +181,47 @@ class GameFlowTest {
         assertEquals("FINISHED", finished.status)
         assertEquals(listOf(g1.id), finished.winners)
     }
+
+    @Test
+    fun hostClosingTheRoomRemovesItAndOnlyTheHostMayDoIt() = testApplication {
+        application { module() }
+        val client = http()
+        val (code, host) = client.createRoom()
+        val guest = client.join(code, "G1")
+
+        // A guest cannot close the room.
+        val denied = client.post("/api/rooms/$code/close") { header("X-Player-ID", guest.id) }
+        assertEquals(HttpStatusCode.Conflict, denied.status)
+        assertEquals("LOBBY", client.snapshot(code).status)
+
+        val closed = client.post("/api/rooms/$code/close") { header("X-Player-ID", host.id) }
+        assertEquals(HttpStatusCode.OK, closed.status)
+
+        // The room is really gone: it cannot be read or joined any more.
+        assertTrue(client.get("/api/rooms/$code").status != HttpStatusCode.OK)
+        val rejoin = client.post("/api/rooms/$code/join") {
+            contentType(ContentType.Application.Json)
+            setBody(JoinRoomRequest("G2"))
+        }
+        assertTrue(rejoin.status != HttpStatusCode.OK)
+
+        // Closing again (retry) is harmless.
+        val again = client.post("/api/rooms/$code/close") { header("X-Player-ID", host.id) }
+        assertEquals(HttpStatusCode.OK, again.status)
+    }
+
+    @Test
+    fun theLastPlayerLeavingDeletesTheRoom() = testApplication {
+        application { module() }
+        val client = http()
+        val (code, host) = client.createRoom()
+        val guest = client.join(code, "G1")
+
+        client.post("/api/rooms/$code/leave") { header("X-Player-ID", guest.id) }
+        val afterGuest = client.snapshot(code)
+        assertEquals(1, afterGuest.players.size)
+
+        client.post("/api/rooms/$code/leave") { header("X-Player-ID", host.id) }
+        assertTrue(client.get("/api/rooms/$code").status != HttpStatusCode.OK)
+    }
 }

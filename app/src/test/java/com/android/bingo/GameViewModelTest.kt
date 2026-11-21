@@ -137,4 +137,44 @@ class GameViewModelTest {
         // With more than two players the match keeps going after the first position is secured.
         if (playerCount > 2) assertTrue(sawPlayingWithAWinner)
     }
+
+    // ---- back navigation: always the PREVIOUS screen, never straight to Home ----
+
+    @Test
+    fun createRoomDefaultsToTwoPlayers() {
+        assertEquals(2, GameViewModel().uiState.value.maxPlayers)
+    }
+
+    @Test
+    fun backFromCreateJoinAndSettingsGoesHome() {
+        val vm = GameViewModel()
+        vm.goToCreateRoom(); vm.navigateBack()
+        assertEquals(GameScreenState.HOME, vm.uiState.value.screenState)
+        vm.goToJoinRoom(); vm.navigateBack()
+        assertEquals(GameScreenState.HOME, vm.uiState.value.screenState)
+        vm.goToSettings(); vm.navigateBack()
+        assertEquals(GameScreenState.HOME, vm.uiState.value.screenState)
+    }
+
+    @Test
+    fun localMatchBackStepsThroughCardSetupAndCreateRoomInsteadOfJumpingHome() {
+        val vm = GameViewModel()
+        vm.goToCreateRoom()
+        vm.selectGameMode(com.android.bingo.ui.GameMode.LOCAL_BOTS)
+        vm.goToCardSetup()
+        assertEquals(GameScreenState.CARD_SETUP, vm.uiState.value.screenState)
+
+        vm.startGame()
+        assertEquals(GameScreenState.PLAYING, vm.uiState.value.screenState)
+
+        vm.navigateBack() // in the match -> card setup
+        assertEquals(GameScreenState.CARD_SETUP, vm.uiState.value.screenState)
+        assertTrue(vm.uiState.value.callHistory.isEmpty())
+
+        vm.navigateBack() // card setup -> the screen the match was started from
+        assertEquals(GameScreenState.CREATE_ROOM, vm.uiState.value.screenState)
+
+        vm.navigateBack() // create room -> home
+        assertEquals(GameScreenState.HOME, vm.uiState.value.screenState)
+    }
 }

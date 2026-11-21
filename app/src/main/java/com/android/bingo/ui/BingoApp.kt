@@ -31,11 +31,14 @@ fun BingoApp(
         viewModel.attachNearby(NearbyService(context.applicationContext))
     }
 
-    // Intercept system back button/gesture to navigate back to Home instead of closing the app
-    if (uiState.screenState != GameScreenState.HOME) {
-        BackHandler {
-            viewModel.backToHome()
-        }
+    // System back = previous screen. The lobby and the game show their own confirmation dialogs first,
+    // so this generic handler is off there.
+    BackHandler(
+        enabled = uiState.screenState != GameScreenState.HOME &&
+            uiState.screenState != GameScreenState.LOBBY &&
+            uiState.screenState != GameScreenState.PLAYING
+    ) {
+        viewModel.navigateBack()
     }
 
     BingoTheme(themeName = uiState.currentTheme) {
@@ -53,7 +56,7 @@ fun BingoApp(
             GameScreenState.CREATE_ROOM -> {
                 CreateRoomScreen(
                     state = uiState,
-                    onBack = viewModel::backToHome,
+                    onBack = viewModel::navigateBack,
                     onMaxPlayersChange = viewModel::updateMaxPlayers,
                     onToggleDiagonals = viewModel::toggleDiagonals,
                     onTurnDurationChange = viewModel::updateTurnDuration,
@@ -68,7 +71,7 @@ fun BingoApp(
             GameScreenState.JOIN_ROOM -> {
                 JoinRoomScreen(
                     state = uiState,
-                    onBack = viewModel::backToHome,
+                    onBack = viewModel::navigateBack,
                     onJoinCodeChange = viewModel::updateJoinCodeInput,
                     onPlayerNameChange = viewModel::updatePlayerName,
                     onJoinRoom = viewModel::joinOnlineRoom,
@@ -79,13 +82,9 @@ fun BingoApp(
             GameScreenState.LOBBY -> {
                 LobbyScreen(
                     state = uiState,
-                    onBack = {
-                        if (uiState.isHost) viewModel.goToCreateRoom()
-                        else viewModel.goToJoinRoom()
-                    },
                     onGoToCardSetup = viewModel::goToCardSetup,
                     onStartGame = viewModel::startGame,
-                    onLeaveRoom = viewModel::backToHome,
+                    onLeaveRoom = viewModel::leaveRoomOrClose,
                     onDismissError = viewModel::dismissError
                 )
             }
@@ -103,7 +102,7 @@ fun BingoApp(
                 GameScreen(
                     state = uiState,
                     onCallNumber = viewModel::callNumber,
-                    onLeave = viewModel::backToHome,
+                    onLeave = viewModel::leaveMatch,
                     onDismissError = viewModel::dismissError
                 )
             }
@@ -117,7 +116,7 @@ fun BingoApp(
             GameScreenState.NEARBY -> {
                 NearbyScreen(
                     state = uiState,
-                    onBack = viewModel::backToHome,
+                    onBack = viewModel::navigateBack,
                     onPlayerNameChange = viewModel::updatePlayerName,
                     onHost = viewModel::hostNearbyRoom,
                     onSearch = viewModel::searchNearbyGames,
@@ -128,7 +127,7 @@ fun BingoApp(
             GameScreenState.SETTINGS -> {
                 SettingsScreen(
                     state = uiState,
-                    onBack = viewModel::backToHome,
+                    onBack = viewModel::navigateBack,
                     onPlayerNameChange = viewModel::updatePlayerName,
                     onToggleSound = viewModel::toggleSound,
                     onToggleHaptics = viewModel::toggleHaptics,

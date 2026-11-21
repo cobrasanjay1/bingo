@@ -172,6 +172,15 @@ class BingoApiClient(
         res.body()
     }
 
+    /** Host only: deletes the room on the server and disconnects everyone. */
+    suspend fun closeRoom(roomCode: String, playerId: String): Result<Unit> = runCatching {
+        if (roomCode.isBlank() || playerId.isBlank()) return@runCatching
+        val res = client.post("$serverUrl/api/rooms/${roomCode.uppercase()}/close") {
+            header("X-Player-ID", playerId)
+        }
+        if (!res.status.isSuccess()) res.fail("Could not close the room.")
+    }
+
     suspend fun leaveRoom(
         roomCode: String,
         playerId: String
