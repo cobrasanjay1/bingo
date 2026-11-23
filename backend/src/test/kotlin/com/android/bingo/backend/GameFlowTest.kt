@@ -224,4 +224,33 @@ class GameFlowTest {
         client.post("/api/rooms/$code/leave") { header("X-Player-ID", host.id) }
         assertTrue(client.get("/api/rooms/$code").status != HttpStatusCode.OK)
     }
+
+    @Test
+    fun cardsStayPrivateWhilePlayingAndAreRevealedToEveryoneWhenTheMatchEnds() = testApplication {
+        application { module() }
+        val client = http()
+        val (code, host) = client.createRoom()
+        val g1 = client.join(code, "G1")
+        val g2 = client.join(code, "G2")
+        listOf(host, g1, g2).forEach { client.lock(code, it) }
+        client.start(code, host)
+
+        val running = client.snapshot(code)
+        assertTrue(running.players.all { it.card == null })
+
+        val mid = client.play(code, listOf(host, g1, g2), 5)
+        assertEquals("PLAYING", mid.status)
+        assertTrue(mid.players.all { it.card == null })
+
+        val finished = client.play(code, listOf(host, g1, g2), 22)
+        assertEquals("FINISHED", finished.status)
+        assertEquals(3, finished.players.size)
+        assertTrue(finished.players.all { it.card == card })
+        // the call order is part of the same snapshot, so the comparison can be replayed on any card
+        assertEquals((1..22).toList(), finished.callHistory)
+
+        // a rematch hides the cards again
+        client.post("/api/rooms/$code/rematch") { header("X-Player-ID", host.id) }
+        assertTrue(client.snapshot(code).players.all { it.card == null })
+    }
 }

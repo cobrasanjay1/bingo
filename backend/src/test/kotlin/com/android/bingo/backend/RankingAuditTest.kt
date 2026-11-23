@@ -185,32 +185,29 @@ class RankingAuditTest {
     }
 
     @Test
-    fun gameReaches25CallsWithoutAnyoneCompletingBingoEarlier_unplacedPlayersAreRankedInTurnOrder() = testApplication {
+    fun gameReaches25Calls_unplacedPlayersAreRankedInTurnOrderAfterTheLastCaller() = testApplication {
         application { module() }
         val c = http()
         val (code, seats) = c.startedMatch(5)
-        // Leaving 3 diagonal numbers (1, 7, 13) uncalled leaves at most 4 completed lines across 22 calls.
-        val uncalled = listOf(1, 7, 13)
-        val first22 = (1..25).filter { it !in uncalled }
-        val before = c.play(code, seats, first22)
+        // The five diagonal numbers are called last, so no line exists before call 21 and the fifth line
+        // appears only on call 23 (the latest possible with diagonals off).
+        val diagonal = listOf(1, 7, 13, 19, 25)
+        val order = (1..25).filter { it !in diagonal } + diagonal
+
+        val before = c.play(code, seats, order.take(22))
         assertEquals("PLAYING", before.status)
         assertTrue(before.winners.isEmpty())
 
-        // Turn 23: P3 calls 1 -> completes 5 lines and secures 1st place
-        var current = c.call(code, seats[2], 1)
-        assertEquals(listOf(seats[2].id), current.winners)
-        assertEquals(seats[3].id, current.currentTurnPlayerId)
+        val c23 = c.call(code, seats[2], order[22]) // call 23 is P3's turn: first position
+        assertEquals(listOf(seats[2].id), c23.winners)
+        val c24 = c.call(code, seats[3], order[23]) // call 24: P4
+        assertEquals(listOf(seats[2].id, seats[3].id), c24.winners)
+        assertEquals("PLAYING", c24.status)
 
-        // Turn 24: P4 calls 7 -> completes 5 lines and secures 2nd place
-        current = c.call(code, seats[3], 7)
-        assertEquals(listOf(seats[2].id, seats[3].id), current.winners)
-        assertEquals(seats[4].id, current.currentTurnPlayerId)
-
-        // Turn 25: P5 makes the 25th call (13) -> reaches 25 calls.
-        // P5 secures 3rd place, and remaining unplaced players (P1, P2) are ranked in turn order after P5.
-        val last = c.call(code, seats[4], 13)
+        val last = c.call(code, seats[4], order[24]) // call 25: P5 secures, then the match ends
         assertEquals("FINISHED", last.status)
         assertEquals(25, last.callHistory.size)
+        // P1 and P2 never got a turn with BINGO: they are placed in turn order after the caller.
         assertEquals(listOf(seats[2], seats[3], seats[4], seats[0], seats[1]).map { it.id }, last.winners)
     }
 

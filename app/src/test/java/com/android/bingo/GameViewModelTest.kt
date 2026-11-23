@@ -177,4 +177,20 @@ class GameViewModelTest {
         vm.navigateBack() // create room -> home
         assertEquals(GameScreenState.HOME, vm.uiState.value.screenState)
     }
+
+    @Test
+    fun localMatchKeepsEveryPlayersCardAndTheCallOrderForTheComparison() {
+        val vm = GameViewModel()
+        vm.goToCardSetup()
+        vm.startGame()
+        for (num in 1..25) {
+            val state = vm.uiState.value
+            if (state.screenState == GameScreenState.FINISHED) break
+            if (num in state.uncalledNumbers) vm.callNumber(num)
+        }
+        val state = vm.uiState.value
+        assertEquals(GameScreenState.FINISHED, state.screenState)
+        assertTrue(state.players.all { it.card.cells.size == 25 && it.card.cells.toSet() == (1..25).toSet() })
+        assertEquals(state.callHistory.toSet().size, state.callHistory.size) // each number cut once, in a definite order
+    }
 }

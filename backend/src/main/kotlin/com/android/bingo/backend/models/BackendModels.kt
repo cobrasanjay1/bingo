@@ -48,7 +48,9 @@ data class PublicPlayerInfo(
     val cardLocked: Boolean,
     val completedLineCount: Int,
     val bingoLetters: String,
-    val isHost: Boolean
+    val isHost: Boolean,
+    /** The player's card. Sent ONLY once the match is FINISHED so everybody can compare cards; null while playing. */
+    val card: List<Int>? = null
 )
 
 @Serializable
