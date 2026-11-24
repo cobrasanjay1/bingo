@@ -56,6 +56,13 @@ fun ResultScreen(
     onPlayAgain: () -> Unit,
     onBackToHome: () -> Unit
 ) {
+    // Compare view (cards + order of cutting numbers) replaces this screen while open; system back closes it first.
+    var showCompare by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (showCompare) {
+        CompareCardsScreen(state = state, onClose = { showCompare = false })
+        return
+    }
+
     val winnerName = state.winners.firstOrNull()?.name ?: state.players.firstOrNull()?.name ?: "Player"
     val winnersText = "$winnerName wins 1st Place!"
 
@@ -163,7 +170,8 @@ fun ResultScreen(
                             }
                         }
 
-                        val sampleCells = (1..25).toList()
+                        // The winner's real card when known; the fixed sample only as a fallback.
+                        val sampleCells = state.winners.firstOrNull()?.card?.cells?.takeIf { it.size == 25 } ?: (1..25).toList()
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(5),
                             modifier = Modifier
@@ -250,6 +258,12 @@ fun ResultScreen(
                         }
                     }
                 }
+
+                BingoPrimaryButton(
+                    text = "COMPARE CARDS & CALL ORDER",
+                    onClick = { showCompare = true },
+                    variant = BingoButtonVariant.SECONDARY
+                )
 
                 // Side-by-Side Action Buttons
                 Row(

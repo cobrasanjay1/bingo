@@ -217,7 +217,8 @@ class OfflineHost(
                     cardLocked = it.card != null,
                     completedLineCount = it.lines.size,
                     bingoLetters = lettersCrossed(it.lines.size),
-                    isHost = it.id == hostId
+                    isHost = it.id == hostId,
+                    card = if (status == "FINISHED") it.card?.cells else null // revealed for the post-match comparison
                 )
             },
             callHistory = calls.toList(),

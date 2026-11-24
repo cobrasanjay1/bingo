@@ -462,13 +462,17 @@ class GameViewModel : ViewModel() {
         // server-reported line count; we never invent cards for them.
         val updatedPlayers = snapshot.players.map { p ->
             val isMe = p.id == state.myPlayerId
+            // Opponents' cards are only known after the match (the server reveals them then).
+            val revealed = p.card?.takeIf { it.size == 25 }?.let { Card(it) }
+            val shownCard = if (isMe) myCard else revealed ?: emptyCard
+            val hasCard = isMe || revealed != null
             LocalPlayer(
                 id = p.id,
                 name = p.displayName,
                 isBot = false,
-                card = if (isMe) myCard else emptyCard,
-                markedNumbers = if (isMe) snapshot.callHistory.filter { it in myCard.cells }.toSet() else emptySet(),
-                completedLines = if (isMe) calculateCompletedLines(myCard, snapshot.callHistory, snapshot.includeDiagonals) else emptySet(),
+                card = shownCard,
+                markedNumbers = if (hasCard) snapshot.callHistory.filter { it in shownCard.cells }.toSet() else emptySet(),
+                completedLines = if (hasCard) calculateCompletedLines(shownCard, snapshot.callHistory, snapshot.includeDiagonals) else emptySet(),
                 serverLineCount = p.completedLineCount,
                 isHost = p.isHost,
                 cardLocked = p.cardLocked

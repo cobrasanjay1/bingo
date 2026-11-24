@@ -496,6 +496,10 @@ object GameService {
             val linesJson = playersRs.getString("completed_lines")
             val completedLines: Set<LineId> = if (linesJson.isNullOrBlank()) emptySet() else json.decodeFromString(linesJson)
             val count = completedLines.size
+            // Cards stay private during the match and are revealed to everyone when it is over.
+            val revealedCard: List<Int>? = if (status == "FINISHED") {
+                playersRs.getString("card")?.let { runCatching { json.decodeFromString<List<Int>>(it) }.getOrNull() }
+            } else null
 
             publicPlayers.add(
                 PublicPlayerInfo(
@@ -505,7 +509,8 @@ object GameService {
                     cardLocked = locked,
                     completedLineCount = count,
                     bingoLetters = lettersCrossed(count),
-                    isHost = pId == hostPlayerId
+                    isHost = pId == hostPlayerId,
+                    card = revealedCard
                 )
             )
         }
