@@ -78,10 +78,13 @@ class GameFlowTest {
 
     private suspend fun HttpClient.snapshot(code: String): RoomSnapshot = get("/api/rooms/$code").body()
 
-    /** Plays 1..[upTo] in order, always letting whoever's turn it is call. Returns the last snapshot. */
+    /**
+     * Calls numbers in order up to [upTo], continuing after the numbers already called (so it can be used
+     * repeatedly on the same match), always letting whoever's turn it is call. Returns the last snapshot.
+     */
     private suspend fun HttpClient.play(code: String, seats: List<Seat>, upTo: Int): RoomSnapshot {
         var snap = snapshot(code)
-        for (n in 1..upTo) {
+        for (n in (snap.callHistory.size + 1)..upTo) {
             val caller = seats.first { it.id == snap.currentTurnPlayerId }
             snap = call(code, caller, n)
             if (snap.status == "FINISHED") break
