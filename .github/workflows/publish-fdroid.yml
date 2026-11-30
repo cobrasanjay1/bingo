@@ -31,7 +31,7 @@ jobs:
         run: |
           SDK_MANAGER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDK_MANAGER" --licenses >/dev/null || true
-          "$SDK_MANAGER" "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+          "$SDK_MANAGER" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Install F-Droid server tools
         run: |
