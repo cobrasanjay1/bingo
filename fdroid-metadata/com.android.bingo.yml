@@ -1,0 +1,10 @@
+Categories:
+  - Games
+License: Unknown
+Name: Bingo
+Summary: Multiplayer number-and-line Bingo game
+Description: |
+  Multiplayer number-and-line Bingo game built with Kotlin and Jetpack Compose.
+
+  Online multiplayer uses an internet connection. The game also includes
+  offline play using Android Nearby Connections.
