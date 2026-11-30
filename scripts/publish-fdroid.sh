@@ -6,7 +6,7 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-: "${ANDROID_HOME:=$HOME/Android/Sdk}"
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 : "${ANDROID_KEYSTORE_PATH:?Set ANDROID_KEYSTORE_PATH}"
 : "${ANDROID_KEYSTORE_PASSWORD:?Set ANDROID_KEYSTORE_PASSWORD}"
 : "${ANDROID_KEY_ALIAS:?Set ANDROID_KEY_ALIAS}"
@@ -30,7 +30,7 @@ for tool in "$BUILD_TOOLS/aapt" "$BUILD_TOOLS/zipalign" "$BUILD_TOOLS/apksigner"
 done
 
 for file in "$ANDROID_KEYSTORE_PATH" "$FDROID_KEYSTORE_PATH"; do
-  if [[ ! -f "$file" ]]; then
+  if [[ ! -s "$file" ]]; then
     echo "Keystore not found: $file" >&2
     exit 1
   fi
@@ -102,6 +102,7 @@ cp "$SIGNED_APK" "$FDROID_DIR/repo/${APP_ID}_${VERSION_CODE}.apk"
 cp "$ROOT_DIR/fdroid-metadata/$APP_ID.yml" "$FDROID_DIR/metadata/$APP_ID.yml"
 
 cat > "$FDROID_DIR/config.yml" <<EOF
+sdk_path: "$ANDROID_HOME"
 repo_url: "$FDROID_REPO_URL"
 repo_name: "Bingo"
 repo_description: "Personal binary repository for the Bingo Android game."
