@@ -105,13 +105,21 @@ cp "$ROOT_DIR/fdroid-metadata/$APP_ID.yml" "$FDROID_DIR/metadata/$APP_ID.yml"
 mkdir -p "$FDROID_DIR/repo/icons" "$PAGES_REPO_DIR/fdroid/repo/icons"
 if [[ -f "$ROOT_DIR/app/src/main/res/drawable/ic_game_logo.png" ]]; then
   cp "$ROOT_DIR/app/src/main/res/drawable/ic_game_logo.png" "$FDROID_DIR/repo/icons/${APP_ID}.png"
-  cp "$ROOT_DIR/app/src/main/res/drawable/ic_game_logo.png" "$FDROID_DIR/repo/icons/icon.png"
+fi
+
+# Favicon and repository icon
+if [[ -f "$ROOT_DIR/fdroid-assets/favicon.png" ]]; then
+  cp "$ROOT_DIR/fdroid-assets/favicon.png" "$PAGES_REPO_DIR/favicon.png"
+  cp "$ROOT_DIR/fdroid-assets/favicon.png" "$FDROID_DIR/repo/icons/icon.png"
+fi
+if [[ -f "$ROOT_DIR/fdroid-assets/favicon.ico" ]]; then
+  cp "$ROOT_DIR/fdroid-assets/favicon.ico" "$PAGES_REPO_DIR/favicon.ico"
 fi
 
 cat > "$FDROID_DIR/config.yml" <<EOF
 sdk_path: "$ANDROID_HOME"
 repo_url: "$FDROID_REPO_URL"
-repo_name: "Cobra Apps"
+repo_name: "Apps"
 repo_description: "Personal F-Droid repository for Android games and apps."
 repo_keyalias: "$FDROID_KEY_ALIAS"
 keystore: "$FDROID_KEYSTORE_PATH"
@@ -212,9 +220,11 @@ full_html = f"""<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cobra Apps - Android Apps & Games</title>
+  <title>Apps - Android Apps & Games</title>
   <meta name="description" content="Personal Android apps and games repository. Install via F-Droid or download APKs directly.">
-  <link rel="icon" href="fdroid/repo/icons/icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="apple-touch-icon" href="favicon.png">
   <style>
     :root {{
       --bg: #0d1117;
@@ -411,7 +421,7 @@ full_html = f"""<!doctype html>
 <body>
   <div class="container">
     <header>
-      <h1>Cobra Apps</h1>
+      <h1>Apps</h1>
       <p>Android games and apps catalog &mdash; install with F-Droid or download APK directly.</p>
     </header>
 
@@ -461,7 +471,7 @@ PYEOF
   cd "$PAGES_REPO_DIR"
   git config user.name "github-actions[bot]"
   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-  git add .nojekyll index.html fdroid/repo
+  git add -A
   if git diff --cached --quiet; then
     echo "No repository changes to publish."
   else
