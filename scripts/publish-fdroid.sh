@@ -101,6 +101,13 @@ rsync -a "$PAGES_REPO_DIR/fdroid/repo/" "$FDROID_DIR/repo/"
 cp "$SIGNED_APK" "$FDROID_DIR/repo/${APP_ID}_${VERSION_CODE}.apk"
 cp "$ROOT_DIR/fdroid-metadata/$APP_ID.yml" "$FDROID_DIR/metadata/$APP_ID.yml"
 
+# Provide the real app icon for F-Droid and the web showcase
+mkdir -p "$FDROID_DIR/repo/icons" "$PAGES_REPO_DIR/fdroid/repo/icons"
+if [[ -f "$ROOT_DIR/app/src/main/res/drawable/ic_game_logo.png" ]]; then
+  cp "$ROOT_DIR/app/src/main/res/drawable/ic_game_logo.png" "$FDROID_DIR/repo/icons/${APP_ID}.png"
+  cp "$ROOT_DIR/app/src/main/res/drawable/ic_game_logo.png" "$FDROID_DIR/repo/icons/icon.png"
+fi
+
 cat > "$FDROID_DIR/config.yml" <<EOF
 sdk_path: "$ANDROID_HOME"
 repo_url: "$FDROID_REPO_URL"
@@ -143,6 +150,8 @@ if os.path.exists(index_file):
                 pkg_name = a.get("packageName", "")
                 pkgs = packages.get(pkg_name, [])
                 latest_pkg = pkgs[0] if pkgs else {}
+                # Determine icon filename: prefer specific package icon if present
+                chosen_icon = f"{pkg_name}.png" if os.path.exists(os.path.join(pages_dir, "fdroid", "repo", "icons", f"{pkg_name}.png")) else (a.get("icon") or "icon.png")
                 apps_data.append({
                     "name": a.get("name", pkg_name),
                     "summary": a.get("summary", ""),
@@ -152,7 +161,7 @@ if os.path.exists(index_file):
                     "versionCode": a.get("suggestedVersionCode") or latest_pkg.get("versionCode") or "",
                     "apkName": latest_pkg.get("apkName", ""),
                     "size": latest_pkg.get("size", 0),
-                    "icon": a.get("icon") or "icon.png"
+                    "icon": chosen_icon
                 })
     except Exception as e:
         print(f"Warning: could not parse index-v1.json: {e}", file=sys.stderr)
@@ -168,7 +177,7 @@ for app in apps_data:
     app_cards_html += f"""
       <article class="card">
         <div class="card-header">
-          <img src="{icon_url}" alt="{html.escape(app['name'])} icon" class="app-icon" onerror="this.src='fdroid/repo/index.png'">
+          <img src="{icon_url}" alt="{html.escape(app['name'])} icon" class="app-icon" onerror="this.onerror=null;this.src='fdroid/repo/icons/icon.png'">
           <div class="app-info">
             <h2>{html.escape(app['name'])}</h2>
             <div class="meta">
