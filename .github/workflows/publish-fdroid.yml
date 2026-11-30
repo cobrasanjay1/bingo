@@ -1,0 +1,84 @@
+name: Publish Bingo to personal F-Droid repository
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bingo-fdroid-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out private Bingo source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 37 and build tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Install F-Droid server tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y software-properties-common rsync
+          sudo add-apt-repository -y ppa:fdroid/fdroidserver
+          sudo apt-get update
+          sudo apt-get install -y fdroidserver
+          fdroid --version
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore signing keystores
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bingo-signing"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bingo-signing/android-release.jks"
+          printf '%s' "$FDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bingo-signing/fdroid-repo.jks"
+          chmod 600 "$RUNNER_TEMP/bingo-signing/"*.jks
+
+      - name: Check out public GitHub Pages repository
+        uses: actions/checkout@v4
+        with:
+          repository: cobrasanjay1/bingo-fdroid-repo
+          ref: main
+          path: pages
+          token: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+          persist-credentials: true
+
+      - name: Build, sign, index, and publish
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/bingo-signing/android-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          FDROID_KEYSTORE_PATH: ${{ runner.temp }}/bingo-signing/fdroid-repo.jks
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+          FDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEY_PASSWORD }}
+          FDROID_REPO_URL: https://cobrasanjay1.github.io/bingo-fdroid-repo/fdroid/repo
+          PAGES_REPO_DIR: ${{ github.workspace }}/pages
+          FDROID_WORK_DIR: ${{ runner.temp }}/bingo-fdroid-work
+        run: bash scripts/publish-fdroid.sh
