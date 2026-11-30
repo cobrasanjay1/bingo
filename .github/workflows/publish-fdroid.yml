@@ -38,8 +38,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y rsync pipx python3-full
           pipx install fdroidserver
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          "$HOME/.local/bin/fdroid" --version
+          echo "${PIPX_BIN_DIR:-$HOME/.local/bin}" >> "$GITHUB_PATH"
+          export PATH="${PIPX_BIN_DIR:-$HOME/.local/bin}:$PATH"
+          command -v fdroid
+          fdroid --version
           pipx runpip fdroidserver show androguard
 
       - name: Set up Gradle
