@@ -54,6 +54,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/bingo-signing"
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 secret" >&2; exit 1; }
+          test -n "$FDROID_KEYSTORE_BASE64" || { echo "Missing FDROID_KEYSTORE_BASE64 secret" >&2; exit 1; }
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bingo-signing/android-release.jks"
           printf '%s' "$FDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bingo-signing/fdroid-repo.jks"
           chmod 600 "$RUNNER_TEMP/bingo-signing/"*.jks
@@ -69,7 +71,6 @@ jobs:
 
       - name: Build, sign, index, and publish
         env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/bingo-signing/android-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
