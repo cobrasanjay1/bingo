@@ -63,7 +63,7 @@ jobs:
       - name: Check out public GitHub Pages repository
         uses: actions/checkout@v4
         with:
-          repository: cobrasanjay1/bingo-fdroid-repo
+          repository: cobrasanjay1/apps
           ref: main
           path: pages
           token: ${{ secrets.PAGES_DEPLOY_TOKEN }}
@@ -79,7 +79,7 @@ jobs:
           FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
           FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
           FDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEY_PASSWORD }}
-          FDROID_REPO_URL: https://cobrasanjay1.github.io/bingo-fdroid-repo/fdroid/repo
+          FDROID_REPO_URL: https://cobrasanjay1.github.io/apps/fdroid/repo
           PAGES_REPO_DIR: ${{ github.workspace }}/pages
           FDROID_WORK_DIR: ${{ runner.temp }}/bingo-fdroid-work
         run: bash scripts/publish-fdroid.sh

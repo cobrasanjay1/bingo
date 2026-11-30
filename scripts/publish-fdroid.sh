@@ -104,8 +104,8 @@ cp "$ROOT_DIR/fdroid-metadata/$APP_ID.yml" "$FDROID_DIR/metadata/$APP_ID.yml"
 cat > "$FDROID_DIR/config.yml" <<EOF
 sdk_path: "$ANDROID_HOME"
 repo_url: "$FDROID_REPO_URL"
-repo_name: "Bingo"
-repo_description: "Personal binary repository for the Bingo Android game."
+repo_name: "Cobra Apps"
+repo_description: "Personal F-Droid repository for Android games and apps."
 repo_keyalias: "$FDROID_KEY_ALIAS"
 keystore: "$FDROID_KEYSTORE_PATH"
 keystorepass: {env: FDROID_KEYSTORE_PASSWORD}
@@ -124,20 +124,20 @@ touch "$PAGES_REPO_DIR/.nojekyll"
 rsync -a --delete "$FDROID_DIR/repo/" "$PAGES_REPO_DIR/fdroid/repo/"
 
 if [[ ! -f "$PAGES_REPO_DIR/index.html" ]]; then
-  cat > "$PAGES_REPO_DIR/index.html" <<'HTML'
+  cat > "$PAGES_REPO_DIR/index.html" <<HTML
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bingo F-Droid Repository</title>
+  <title>Cobra Apps - F-Droid Repository</title>
 </head>
 <body>
   <main>
-    <h1>Bingo</h1>
-    <p>Personal F-Droid repository for the Bingo Android game.</p>
+    <h1>Cobra Apps</h1>
+    <p>Personal F-Droid repository for Android apps and games.</p>
     <p>Add this repository in F-Droid:</p>
-    <code>https://cobrasanjay1.github.io/bingo-fdroid-repo/fdroid/repo</code>
+    <code>$FDROID_REPO_URL</code>
   </main>
 </body>
 </html>
